@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080c18" />
+    <link rel="icon" href="data:," />
+    <title>Slipstream • Night Shift</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="3D vehicle preview and highway"></canvas>
+    <main id="garage">
+      <header>
+        <strong><i>///</i> SLIPSTREAM</strong><small>NIGHT SHIFT</small
+        ><button id="party">◉　Party</button>
+      </header>
+      <section id="hero">
+        <small id="make"></small>
+        <h1 id="model"></h1>
+        <div id="spec"></div>
+      </section>
+      <aside class="glass">
+        <div class="row">
+          <h2>Build studio</h2>
+          <small id="saved">● SAVED</small>
+        </div>
+        <nav></nav>
+        <div id="options"></div>
+      </aside>
+      <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
+      <footer class="glass">
+        <div id="cars"></div>
+        <div class="setup">
+          <label
+            >Route<select id="route">
+              <option>Shuto · Tokyo Midnight</option>
+              <option>I-110 · LA Sunset</option>
+              <option>FDR · NYC Rain</option>
+            </select></label
+          >
+          <label
+            >Traffic<select id="density">
+              <option value=".58">Light</option>
+              <option value=".84" selected>Dense</option>
+              <option value="1">Rush hour</option>
+            </select></label
+          >
+          <label
+            >Session<select id="duration">
+              <option value="180">3 minutes</option>
+              <option value="300">5 minutes</option>
+              <option value="0">Endless</option>
+            </select></label
+          >
+          <button id="drive" class="primary">Start solo　 ↗</button>
+        </div>
+      </footer>
+    </main>
+    <section id="run" hidden>
+      <div id="board" class="glass"></div>
+      <div id="timer"></div>
+      <div id="count"></div>
+      <div id="combo"><b></b></div>
+      <div id="bank"></div>
+      <div id="speed">
+        <span></span><small> MPH</small>
+        <div></div>
+        <progress max="1"></progress>
+      </div>
+      <div id="keys">
+        WASD　Drive　 /　 Space　Slide　 /　 C　View　 /　 F　Flash　 /　
+        B　Bank　 /　 Esc　End
+      </div>
+      <div id="events"></div>
+    </section>
+    <dialog id="lobby" class="glass">
+      <div class="row">
+        <h2>Private party</h2>
+        <button id="close">Close ×</button>
+      </div>
+      <label>Driver name<input maxlength="14" id="nick" /></label>
+      <div id="connect">
+        <button id="create" class="primary">Create party</button>
+        <div class="row">
+          <input
+            id="code"
+            placeholder="CODE"
+            maxlength="4"
+            aria-label="Room code"
+          /><button id="join">Join party</button>
+        </div>
+      </div>
+      <div id="room" hidden>
+        <div class="row">
+          <h1 id="roomCode"></h1>
+          <button id="copy">Copy invite</button>
+        </div>
+        <div id="members"></div>
+        <button id="leave">Leave party</button>
+      </div>
+      <p id="message"></p>
+    </dialog>
+    <dialog id="results" class="glass">
+      <small>SESSION COMPLETE</small>
+      <h1>Podium</h1>
+      <div id="podium"></div>
+      <button id="back" class="primary">Return to garage</button>
+    </dialog>
+    <div id="feed" aria-live="polite"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

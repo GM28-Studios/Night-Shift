@@ -1,0 +1,129 @@
+# Slipstream • Night Shift
+
+A keyboard-driven, five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
+
+## Quick start
+
+Use a desktop browser with WebGL 2 and hardware acceleration. Use Node.js 22.12+ on the 22.x line, or Node.js 24, with npm. In the directory containing package.json run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Pick a car along the bottom. Drag the car view to orbit and scroll to zoom. Select a route, traffic density and session length, then click **Start solo**. Hold W during the countdown. The first vehicles are ahead of the start and will come into view as you gain speed.
+
+Solo uses no signaling service. After package installation the local development server and the production preview can run without internet. The source index.html needs Vite. Opening it as a local file will prevent module loading.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| W / Up | Accelerate |
+| S / Down | Brake |
+| A and D / Left and Right | Steer |
+| Space | Reduce grip and slide |
+| F | Flash high beams to request a lane change ahead |
+| C | Toggle low chase and cockpit cameras |
+| B | Bank the current chain |
+| Esc | Finish solo or end a hosted race for everyone. A guest leaves the party. |
+| Mouse drag / wheel | Orbit / zoom in the showroom |
+
+The game targets desktop keyboards. It does not include touch pedals, gamepad controls or a pause screen. A session keeps time in the background. Switching tabs can throttle rendering and put you at a disadvantage.
+
+## Garage
+
+- **Paint** offers eight quick colors, arbitrary RGB paint, four finishes and colored underglow.
+- **Body** adjusts the carbon hood, splitter and canards, spoiler, window transmission, plate and banner. Plate text is limited to eight characters. The banner supports 22 characters and suggested phrases.
+- **Wheels** adjusts rim style, caliper color, vertical body offset and camber. Tire centers compensate for camber.
+- **Tune** changes lateral response, available grip and gearing. A higher ratio improves acceleration and lowers maximum speed. Midpoint gearing uses the baseline speed.
+
+The game saves the selected car, driver name and one setup per vehicle under the localStorage key `nightshift-v1`. Builds stay in the current browser and origin. If storage is unavailable the studio shows SESSION ONLY. Clearing that key restores defaults on reload.
+
+### Vehicle baselines
+
+These are gameplay targets. Each car uses a simplified acceleration curve and six virtual shift bands. Engine profiles are synthesized. Geometry and steering are stylized approximations. Trim, model year and optional equipment matter when comparing these numbers with road cars.
+
+| Car | hp | Baseline mph | Profile and reference |
+| --- | ---: | ---: | --- |
+| BMW M4 Competition G82 | 503 | 180 | Balanced twin-turbo I6, [BMW USA](https://newsroom.bmwgroup.com/americas/the-new-2025-bmw-m4-coupe-and-m4-convertible/) |
+| Nissan GT-R NISMO R35 | 600 | 191 | Strong launch, twin-turbo V6, [2015 test](https://www.caranddriver.com/reviews/a15109000/2015-nissan-gt-r-nismo-test-review/) |
+| Lamborghini Huracán Performante | 631 | 202 | Fast V10, [2018 test](https://www.caranddriver.com/reviews/a18665738/2018-lamborghini-huracan-performante-test-review/) |
+| Porsche 911 GT3 RS 992 | 518 | 184 | High grip, flat-six, [Porsche USA](https://newsroom.porsche.com/en_US/2022/products/porsche-911-gt3-rs-world-premiere-29439.html) |
+| Dodge Challenger SRT Hellcat Redeye | 797 | 203 | Loose rear, supercharged V8, [FCA US](https://www.prnewswire.com/news-releases/demon-possessed-2019-dodge-challenger-srt-hellcat-redeye-comes-to-life-300723221.html) |
+
+### Routes
+
+Shuto Expressway places cool gantry lighting against a midnight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive uses rain, denser fog and brighter road reflections. These are fictional endless straight corridors with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The weather changes visuals only.
+
+## Scoring
+
+Pass traffic above 27 m/s (about 60 mph). A clean pass with less than 0.98 m of side clearance gives 500 base points. Passing between two vehicles on opposite sides within 0.32 seconds and 1.6 m of clearance earns a 1,000-point thread bonus and adds two multiplier levels. Every four continuous seconds above 60 m/s (about 134 mph) earns 350 base points. The first qualifying pass adds one multiplier level before scoring.
+
+Each event refills the five-second ring. The multiplier caps at 99×. Press B to bank early, or allow the timer to expire. Ending a session banks the remaining chain. Collision with traffic costs the live chain and most of your speed, with 2.4 seconds of recovery. Previously banked points remain. Barriers scrub speed. Standings rank by banked points.
+
+## Host and join
+
+1. Everyone opens the same deployed version. The host clicks **Party**, chooses a driver name, then clicks **Create party**.
+2. Share the four-character room code privately or use **Copy invite**. Friends can open the invite, confirm their name and click **Join party**. They can also enter the code manually in Party.
+3. Check the crew list. The host counts toward the four seats. Close the dialog to customize cars. The host chooses route, traffic and 3 minutes, 5 minutes or Endless.
+4. The host clicks **Start party** once all drivers are connected. Everyone gets a countdown. Players never render or collide with one another. F requests are relayed to the room and affect the same traffic row.
+5. Timed runs finish automatically. The host can end the session with Esc and select **Return to garage** after the podium. Use **Leave party** in the lobby to return to solo.
+
+PeerJS uses its public signaling service for connection setup. No application server is deployed to Pages. After connection the host distributes telemetry and events over reliable WebRTC data channels. Driver name, model, plate, speed, multiplier, banked score and status are shared. The room code is an invitation, with no accounts or identity verification. Use trusted participants. The host must stay connected. There is no host migration, persistent leaderboard or server-side score validation.
+
+The shared start timestamp uses a round-trip clock estimate. Traffic is sampled from a seed, row, lane pair and elapsed time, independently of each driver's distance. Rows translate at 23 m/s. Adjacent lane pairs bound lane changes. Flash orders are timestamped by the host. Latency and background tabs can temporarily affect synchronization. The live board refreshes five times per second. Give final scores a moment to reach the host.
+
+If a room fails, check that it is still in the garage and has a free seat. Try a fresh room if a code is in use. Restrictive networks may block WebRTC. No dedicated TURN relay is provisioned. Copying an invite requires clipboard access on a secure origin. A local development URL may be unreachable from another device. Use the deployed HTTPS URL for remote play.
+
+## Build and test
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+The Node test suite covers drivetrain limits, mesh bounds, normals and disposal, seeded traffic, lane requests, crash recovery, scoring and pool capacity. The build writes a static site to dist. Production dependencies are bundled into the game. Three.js and its postprocessing stack can trigger Vite's large-chunk advisory. The npm override selects the WebAssembly distribution of Rollup for environments that block native Rollup extensions.
+
+Before releasing a change, test the preview in a fresh profile. Switch all five cars, change a plate, reload, then run all three routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
+
+## GitHub Pages
+
+1. Create an empty GitHub repository. Put the contents of this folder at the repository root, including the hidden .github directory and package-lock.json.
+2. In repository **Settings → Pages → Build and deployment**, choose **GitHub Actions**. Allow Actions to run for this repository.
+3. If starting from an extracted folder, initialize Git and push to your empty repository. Set REPO_URL to the clone URL you copied from GitHub. The commands below use Bash or Git Bash.
+
+```sh
+git init -b main
+git add .
+git commit -m "Publish Slipstream Night Shift"
+read -r -p "GitHub repository clone URL? " REPO_URL
+git remote add origin "$REPO_URL"
+git push -u origin main
+```
+
+4. Open the **Actions** tab and inspect **Deploy Slipstream**. It installs the lockfile, runs tests, builds and uploads dist, then deploys to the github-pages environment. Follow the deployment URL. Subsequent pushes to main repeat the workflow. Use Run workflow to retry after changing Pages settings.
+
+Vite uses a relative base so project subpaths work. Keep generated assets together. Do not commit node_modules or dist. If the root page is blank, check that the deployed artifact came from dist, that the asset requests return JavaScript and that WebGL 2 is available.
+
+## Source guide
+
+| File | Responsibility |
+| --- | --- |
+| index.html, style.css | Page, studio panels, race overlays and dialogs |
+| src/main.js | Render loop, lighting, scene lifetime, camera transitions, keyboard and session flow |
+| src/cars/CarBuilder.js | Local geometry, material batching, decals, wheels, cockpit and cleanup |
+| src/network/PartyManager.js | Peer lifecycle, room limits, clock estimate, host relay |
+| src/physics/VehiclePhysics.js | Roster, longitudinal and lateral motion, crash checks |
+| src/world/HighwayGenerator.js | Showroom, tiled highway, wet highlights, weather and skyline |
+| src/traffic/TrafficManager.js | Deterministic traffic samples, pooled meshes, passes and signals |
+| src/scoring/ComboSystem.js | Multiplier, chain, timeout, awards and banking |
+| src/audio/SoundEngine.js | Oscillators, filtered noise, shift pops, flutter and pass-bys |
+| src/ui/HUD.js | Studio inputs, saved builds, crew, telemetry and feedback |
+| tests/game.test.js | Node regression suite |
+| public/THIRD_PARTY.txt | Bundled dependency notices |
+
+Coordinates use right-handed Y-up space. Forward is negative Z. The player stays near Z = 0 while the road and traffic move relative to cumulative distance. A mirrored car under a translucent floor creates the showroom reflection. Asphalt uses procedural roughness, local lights and textured additive highlights. Shared resources live as long as their pool or scene. Swapping cars detaches the mirror and disposes the original resources once. Highway scenery is released on garage return.
+
+Slipstream is an independent arcade project. The vehicle and location names identify its inspirations. No affiliation or endorsement is implied.
