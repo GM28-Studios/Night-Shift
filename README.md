@@ -1,6 +1,6 @@
 # Slipstream • Night Shift
 
-A keyboard-driven, five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
+A keyboard-driven, four- and five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
 
 ## Quick start
 
@@ -36,7 +36,31 @@ The game targets desktop keyboards. It does not include touch pedals, gamepad co
 - **Paint** offers eight quick colors, arbitrary RGB paint, four finishes and colored underglow.
 - **Body** adjusts the carbon hood, splitter and canards, spoiler, window transmission, plate and banner. Plate text is limited to eight characters. The banner supports 22 characters and suggested phrases.
 - **Wheels** adjusts rim style, caliper color, vertical body offset and camber. Tire centers compensate for camber.
-- **Tune** changes lateral response, available grip and gearing. A higher ratio improves acceleration and lowers maximum speed. Midpoint gearing uses the baseline speed.
+- **Tune** offers three permanent stages per car and category. Each track costs 300, 700 and 1,400 coins in order. Engine & Turbo adds 3% maximum speed and 4.5% acceleration per stage. Suspension & Tires improves steering and grip. Transmission & Aero shortens shifts by 45 ms per stage and settles lateral motion faster at speed.
+- **Driver** selects a persona. The Surgeon smooths steering and allows 1.26 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Helmet paint follows the persona.
+- **Paint → Headlights & DRLs** unlocks account-wide colors for 100–400 coins. Each car retains its own choice.
+
+## Career and Midnight Protocol
+
+Start in the BMW. Select a locked car to preview it and see its purchase button. Select a locked route to buy it in the studio. The host supplies route access during party sessions. Guests can join even if they have yet to buy that route.
+
+Earn 4 XP every 100 m, 12 XP for a near miss and 1 XP per 200 points banked. Each XP pays half a coin. Each 500 XP advances one level and grants 200 more coins. Fractional credit carries over. Rewards save immediately to localStorage under `shift-career`. A crash clears the active scoring chain. Only garage purchases spend coins. Clearing browser data removes local progress. Use one active tab per profile.
+
+Buy Midnight Protocol in Driver for 900 coins. Press N or click the circular button after GO for 30 seconds of neon lighting and 1.5× XP and coin earnings. The ring then counts down 90 seconds. Ending a run stops its effects. The recharge deadline persists across sessions.
+
+Party crashes and leaving a timed party via Esc each add one heat. At 3 heat the garage suspends party access. Choose Clear record for 400 coins or finish a full timed solo session with at least 1 km and zero traffic crashes. Endless runs cannot complete probation. Heat and currency are local game rules.
+
+## Owner verification
+
+Click **v2.0** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
+
+The private README supplied separately holds the exact initial key. Keep it outside the published repository. The game embeds only the public key. PeerJS relays signatures bound to the room, peer ID, name and plate. Other clients verify them locally. This badge proves possession of a key. Local scores and purchases are editable by anyone controlling their own browser.
+
+To replace the passcode, run the following in the project root with Node. Store the printed value privately, commit the changed public key file, then rebuild. Existing badges require the new passcode after deployment.
+
+```sh
+node -e "const c=require('node:crypto'),fs=require('node:fs'),k=c.generateKeyPairSync('ed25519');fs.writeFileSync('src/network/key.js','export const publicKey='+JSON.stringify(k.publicKey.export({format:'jwk'}).x));console.log(k.privateKey.export({format:'der',type:'pkcs8'}).toString('base64url'))"
+```
 
 The game saves the selected car, driver name and one setup per vehicle under the localStorage key `nightshift-v1`. Builds stay in the current browser and origin. If storage is unavailable the studio shows SESSION ONLY. Clearing that key restores defaults on reload.
 
@@ -51,10 +75,13 @@ These are gameplay targets. Each car uses a simplified acceleration curve and si
 | Lamborghini Huracán Performante | 631 | 202 | Fast V10, [2018 test](https://www.caranddriver.com/reviews/a18665738/2018-lamborghini-huracan-performante-test-review/) |
 | Porsche 911 GT3 RS 992 | 518 | 184 | High grip, flat-six, [Porsche USA](https://newsroom.porsche.com/en_US/2022/products/porsche-911-gt3-rs-world-premiere-29439.html) |
 | Dodge Challenger SRT Hellcat Redeye | 797 | 203 | Loose rear, supercharged V8, [FCA US](https://www.prnewswire.com/news-releases/demon-possessed-2019-dodge-challenger-srt-hellcat-redeye-comes-to-life-300723221.html) |
+| Audi RS6 Avant C8 | 591 | 190 | Twin-turbo V8 wagon · 2,100 coins |
+| Toyota GR Supra A90 | 382 | 155 | B58 turbo I6 · 1,250 coins |
+| Chevrolet Corvette Z06 C8 | 670 | 195 | Flat-plane V8 · 3,500 coins |
 
 ### Routes
 
-Shuto Expressway places cool gantry lighting against a midnight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive uses rain, denser fog and brighter road reflections. These are fictional endless straight corridors with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The weather changes visuals only.
+Shuto Expressway places warm and cool gantries against a twilight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive uses rain, denser fog and brighter road reflections. These are fictional endless straight corridors with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The four-lane A9 costs 1,400 coins and runs through pines and turbines. Bay Bridge costs 2,000 coins and features suspension spans and a coastal rock face.
 
 ## Scoring
 
@@ -70,7 +97,7 @@ Each event refills the five-second ring. The multiplier caps at 99×. Press B to
 4. The host clicks **Start party** once all drivers are connected. Everyone gets a countdown. Players never render or collide with one another. F requests are relayed to the room and affect the same traffic row.
 5. Timed runs finish automatically. The host can end the session with Esc and select **Return to garage** after the podium. Use **Leave party** in the lobby to return to solo.
 
-PeerJS uses its public signaling service for connection setup. No application server is deployed to Pages. After connection the host distributes telemetry and events over reliable WebRTC data channels. Driver name, model, plate, speed, multiplier, banked score and status are shared. The room code is an invitation, with no accounts or identity verification. Use trusted participants. The host must stay connected. There is no host migration, persistent leaderboard or server-side score validation.
+PeerJS uses its public signaling service for connection setup. No application server is deployed to Pages. After connection the host distributes telemetry and events over reliable WebRTC data channels. Driver name, model, plate, speed, multiplier, banked score and status are shared. The room code is an invitation, with optional owner verification. Use trusted participants. The host must stay connected. There is no host migration, persistent leaderboard or server-side score validation.
 
 The shared start timestamp uses a round-trip clock estimate. Traffic is sampled from a seed, row, lane pair and elapsed time, independently of each driver's distance. Rows translate at 23 m/s. Adjacent lane pairs bound lane changes. Flash orders are timestamped by the host. Latency and background tabs can temporarily affect synchronization. The live board refreshes five times per second. Give final scores a moment to reach the host.
 
@@ -86,7 +113,7 @@ npm run preview
 
 The Node test suite covers drivetrain limits, mesh bounds, normals and disposal, seeded traffic, lane requests, crash recovery, scoring and pool capacity. The build writes a static site to dist. Production dependencies are bundled into the game. Three.js and its postprocessing stack can trigger Vite's large-chunk advisory. The npm override selects the WebAssembly distribution of Rollup for environments that block native Rollup extensions.
 
-Before releasing a change, test the preview in a fresh profile. Switch all five cars, change a plate, reload, then run all three routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
+Before releasing a change, test the preview in a fresh profile. Switch all eight cars, change a plate, reload, then run all five routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
 
 ## GitHub Pages
 

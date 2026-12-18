@@ -23,20 +23,25 @@ export class SoundEngine {
       [8500, 10, ["triangle", "sawtooth"]],
       [9000, 6, ["sawtooth", "square"]],
       [6500, 8, ["triangle", "square"]],
+      [6700, 8, ["sawtooth", "triangle"]],
+      [7000, 6, ["triangle", "sawtooth"]],
+      [8600, 8, ["square", "triangle"]],
     ][i];
     this.base = (limit * cyl) / 120;
-    this.tones = [0.5, 1, [2, 1.5, 2.01, 3, 5.2][i]].map((ratio, j) => {
-      const osc = c.createOscillator(),
-        amp = c.createGain(),
-        f = c.createBiquadFilter();
-      f.frequency.value = 900 + i * 350;
-      osc.type = waves[j] || "sine";
-      amp.gain.value = 0;
-      osc.connect(f).connect(amp).connect(this.master);
-      osc.start();
-      this.running.push(osc);
-      return { osc, amp, ratio };
-    });
+    this.tones = [0.5, 1, [2, 1.5, 2.01, 3, 5.2, 0.75, 2.5, 3.01][i]].map(
+      (ratio, j) => {
+        const osc = c.createOscillator(),
+          amp = c.createGain(),
+          f = c.createBiquadFilter();
+        f.frequency.value = 900 + i * 350;
+        osc.type = waves[j] || "sine";
+        amp.gain.value = 0;
+        osc.connect(f).connect(amp).connect(this.master);
+        osc.start();
+        this.running.push(osc);
+        return { osc, amp, ratio };
+      },
+    );
     this.scrub = this.burst(1400, 0, 0, true);
   }
   burst(freq, volume, duration, loop = false, delay = 0, pan = 0) {
@@ -96,7 +101,7 @@ export class SoundEngine {
       t,
       0.06,
     );
-    if (this.gas && !gas && p.rpm > 0.42 && this.index < 2)
+    if (this.gas && !gas && p.rpm > 0.42 && [0, 1, 5, 6].includes(this.index))
       for (let j = 0; j < 5; j++)
         this.burst(2400 - j * 300, 0.56 / (1 + j), 0.174, false, j * 0.075);
     this.gas = gas;

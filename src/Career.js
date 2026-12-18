@@ -1,0 +1,91 @@
+export const prices = [0, 1500, 3200, 2800, 1800, 2100, 1250, 3500];
+export const stages = [300, 700, 1400];
+export const lights = ["#bceaff", "#50ceff", "#ffcb36", "#ff1840", "#ad55ff"];
+export const catalog = { night: 900, map3: 1400, map4: 2000, clear: 400 };
+prices.forEach((price, i) => (catalog["car" + i] = price));
+lights.forEach((_, i) => (catalog["light" + i] = i * 100));
+export class Career {
+  constructor(storage) {
+    this.storage = storage;
+    this.unsaved = !storage;
+    let saved;
+    try {
+      saved = JSON.parse(storage?.getItem("shift-career"));
+    } catch {}
+    Object.assign(
+      this,
+      {
+        coins: 0,
+        xp: 0,
+        level: 1,
+        heat: 0,
+        persona: 0,
+        owned: { car0: true, light0: true },
+        upgrades: {},
+        ready: 0,
+        end: 0,
+      },
+      saved,
+    );
+  }
+  save() {
+    try {
+      this.storage?.setItem(
+        "shift-career",
+        JSON.stringify({ ...this, storage: undefined, unsaved: undefined }),
+      );
+    } catch {
+      this.unsaved = true;
+    }
+  }
+  get banned() {
+    return this.heat >= 3;
+  }
+  buy(key) {
+    const price = catalog[key];
+    if (!Number.isInteger(price) || this.owned[key] || price > this.coins)
+      return false;
+    if (key === "clear") {
+      if (!this.heat) return false;
+      this.heat = 0;
+    } else this.owned[key] = true;
+    this.coins -= price;
+    this.save();
+    return true;
+  }
+  upgrade(i, k) {
+    if (!this.owned["car" + i] || ![0, 1, 2].includes(k)) return false;
+    const levels = (this.upgrades[i] ??= [0, 0, 0]),
+      price = stages[levels[k]];
+    if (!price || price > this.coins) return false;
+    levels[k]++;
+    this.coins -= price;
+    this.save();
+    return true;
+  }
+  award(base, now = Date.now()) {
+    const value =
+      base * (now < this.end ? (this.persona === 2 ? 1.875 : 1.5) : 1);
+    this.xp += value;
+    const level = 1 + Math.floor(this.xp / 500);
+    this.coins += value * 0.5 + (level - this.level) * 200;
+    this.level = level;
+    this.save();
+  }
+  activate(now = Date.now()) {
+    if (!this.owned.night || now < this.ready) return false;
+    this.end = now + 30000;
+    this.ready = this.end + 90000;
+    this.save();
+    return true;
+  }
+  penalty() {
+    this.heat = Math.min(3, this.heat + 1);
+    this.save();
+  }
+  complete(cleanSolo) {
+    if (cleanSolo) this.heat = 0;
+    this.end = 0;
+    this.save();
+  }
+}

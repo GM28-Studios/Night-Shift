@@ -126,7 +126,10 @@ export function build(s, t) {
   const i = s.i,
     bmw = i === 0,
     r35 = i === 1,
-    lam = i === 2,
+    wagon = i === 5,
+    supra = i === 6,
+    z06 = i === 7,
+    lam = i === 2 || z06,
     rs = i === 3,
     mus = i === 4;
   const w = s.width / 2,
@@ -146,7 +149,7 @@ export function build(s, t) {
     rubber = mat(0x0b0c10, 0, 0.85),
     silver = mat(0xa3b4c6, 0.84, 0.24),
     red = led(0xff0321),
-    white = led(0xbceaff),
+    white = led(t.beam || 0xbceaff),
     cal = mat(t.caliper);
   const glass = mat(0x16263a, 0.4, 0.13, {
     transparent: true,
@@ -183,8 +186,8 @@ export function build(s, t) {
   ]);
   const base = -l * (lam ? 0.54 : 0.41),
     top = lam ? -0.36 : -0.29,
-    end = rs ? 0.38 : 0.68,
-    back = l * (mus ? 0.64 : 0.74);
+    end = wagon ? 1.72 : supra ? 0.44 : rs ? 0.38 : 0.68,
+    back = l * (wagon ? 0.92 : mus ? 0.64 : 0.74);
   // Glazing follows the roof pillars all the way to the belt line.
   function pane(points) {
     const g = new T.BufferGeometry();
@@ -323,7 +326,83 @@ export function build(s, t) {
       for (let j = 0; j < 5; j++)
         B(carbon, 0.25, 0.014, 0.02, q * 0.174, 0.257 + j * 0.084, -l - 0.071);
     } else B(dark, r35 ? 1.03 : 0.82, 0.26, 0.08, 0, 0.44, -l - 0.016);
-    if (rs || mus) {
+    if (wagon) {
+      B(silver, 0.045, 0.055, 1.95, x * 0.65, h + 0.045, 0.76, 0.02);
+      B(paint, 0.16, 0.26, 0.17, x * 0.83, belt + 0.145, 1.29, 0.055);
+      B(red, 0.71, 0.025, 0.036, x * 0.42, belt - 0.15, l + 0.065);
+      for (let j = 0; j < 6; j++)
+        B(
+          white,
+          0.045,
+          0.079,
+          0.03,
+          x * (0.51 + j * 0.062),
+          nose - 0.116,
+          -l - 0.058,
+        ).rotation.z = q * 0.32;
+    } else if (supra) {
+      mesh(
+        body,
+        new T.SphereGeometry(1, 24, 14),
+        paint,
+        x * 0.345,
+        h - 0.043,
+        0.08,
+      ).scale.set(0.354, 0.094, 0.45);
+      B(
+        paint,
+        1.01,
+        0.095,
+        0.17,
+        x * 0.45,
+        belt + 0.085,
+        l - 0.1,
+        0.044,
+      ).rotation.x = -0.31;
+      for (let j = 0; j < 3; j++)
+        ring(
+          body,
+          white,
+          0.043,
+          0.012,
+          x * (0.54 + j * 0.131),
+          nose - 0.12,
+          -l - 0.06,
+        );
+      ring(body, red, 0.07, 0.017, x * 0.62, belt - 0.146, l + 0.077).scale.x =
+        1.85;
+    } else if (z06) {
+      for (const dir of [-1, 1]) {
+        B(
+          carbon,
+          0.086,
+          0.086,
+          0.68,
+          x * 0.99,
+          0.48 + dir * 0.13,
+          0.75,
+          0.034,
+        ).rotation.x = dir * 0.44;
+        B(
+          white,
+          0.34,
+          0.03,
+          0.036,
+          x * 0.68,
+          nose - 0.096,
+          -l - 0.055,
+        ).rotation.z = dir * q * 0.29;
+        B(
+          red,
+          0.036,
+          0.15,
+          0.033,
+          x * (dir === 1 ? 0.49 : 0.8),
+          belt - 0.15,
+          l + 0.085,
+        ).rotation.z = q * 0.5;
+      }
+    } else if (rs || mus) {
       for (let j = 0; j < (mus ? 2 : 1); j++) {
         const cx = x * (0.79 - j * 0.24);
         ring(
@@ -412,10 +491,20 @@ export function build(s, t) {
           l + 0.066,
         ).rotation.z = q * (lam ? -0.38 : 0.05);
     }
-    for (let j = 0; j < (lam || rs ? 1 : 2); j++) {
-      const px = q * (lam || rs ? 0.125 : 0.56 + j * 0.17),
+    for (let j = 0; j < (z06 ? 2 : wagon || lam || rs ? 1 : 2); j++) {
+      const px =
+          q *
+          (z06
+            ? 0.088 + 0.173 * j
+            : wagon
+              ? 0.68
+              : lam || rs
+                ? 0.125
+                : 0.56 + j * 0.17),
         py = lam ? 0.55 : 0.27;
-      ring(body, silver, 0.073, 0.012, px, py, l + 0.105);
+      ring(body, silver, 0.073, 0.012, px, py, l + 0.105).scale.x = wagon
+        ? 1.8
+        : 1;
       B(dark, 0.123, 0.112, 0.045, px, py, l + 0.066, 0.044);
       pipes.push([px, py, l + 0.13]);
     }
@@ -612,6 +701,29 @@ export function build(s, t) {
     if (t.lit) B(led(t.neon), 0.028, 0.022, ax * 1.73, q * w, 0.137, 0);
   }
   batch(body);
-  root.userData = { wheels, pipes, red, cabin, belt, body, screen, center };
+  const driver = new T.Group();
+  root.add(driver);
+  const helmet = mat([0xf0f5ff, 0xf64643, 0x9055ff][t.persona || 0]);
+  mesh(
+    driver,
+    new T.SphereGeometry(0.146, 24, 16),
+    helmet,
+    -0.36,
+    h - 0.21,
+    0.18,
+  );
+  box(driver, dark, 0.26, 0.086, 0.122, -0.36, h - 0.203, 0.076, 0.04);
+  box(driver, carbon, 0.38, 0.28, 0.185, -0.36, h - 0.468, 0.22, 0.075);
+  root.userData = {
+    driver,
+    wheels,
+    pipes,
+    red,
+    cabin,
+    belt,
+    body,
+    screen,
+    center,
+  };
   return root;
 }

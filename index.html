@@ -13,6 +13,8 @@
     <main id="garage">
       <header>
         <strong><i>///</i> SLIPSTREAM</strong><small>NIGHT SHIFT</small
+        ><button id="career"></button
+        ><button id="identity" hidden class="crown"></button
         ><button id="party">◉　Party</button>
       </header>
       <section id="hero">
@@ -30,13 +32,16 @@
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
+        <button id="version">v2.0</button>
         <div id="cars"></div>
         <div class="setup">
           <label
             >Route<select id="route">
-              <option>Shuto · Tokyo Midnight</option>
+              <option>Shuto · Tokyo Twilight</option>
               <option>I-110 · LA Sunset</option>
               <option>FDR · NYC Rain</option>
+              <option>A9 · Black Forest</option>
+              <option>Bay Bridge · Pacific</option>
             </select></label
           >
           <label
@@ -59,6 +64,7 @@
     </main>
     <section id="run" hidden>
       <div id="board" class="glass"></div>
+      <button id="ability"></button>
       <div id="timer"></div>
       <div id="count"></div>
       <div id="combo"><b></b></div>
@@ -74,6 +80,18 @@
       </div>
       <div id="events"></div>
     </section>
+    <dialog id="access" class="glass">
+      <h2>Owner access</h2>
+      <form method="dialog">
+        <input
+          type="password"
+          autocomplete="off"
+          id="secret"
+          aria-label="Owner passcode"
+        /><button value="login">Verify</button
+        ><button value="cancel">Close</button>
+      </form>
+    </dialog>
     <dialog id="lobby" class="glass">
       <div class="row">
         <h2>Private party</h2>
@@ -104,6 +122,7 @@
     <dialog id="results" class="glass">
       <small>SESSION COMPLETE</small>
       <h1>Podium</h1>
+      <p id="payout"></p>
       <div id="podium"></div>
       <button id="back" class="primary">Return to garage</button>
     </dialog>

@@ -1,8 +1,26 @@
 import { Peer } from "peerjs";
-const prefix = "slipstream-ns-v1-";
+import { verify, proofFor } from "./Owner.js";
+const prefix = "slipstream-ns-v2-";
+const payload = (code, id, d) => JSON.stringify([code, id, d.name, d.plate]);
+let lastProof = new Map();
+function validate(code, id, d) {
+  const message = payload(code, id, d);
+  if (!d.proof) return;
+  const previous = lastProof.get(id);
+  if (previous?.message === message && previous.proof === d.proof) {
+    d.owner = previous.valid;
+    return;
+  }
+  const record = { message, proof: d.proof, valid: false };
+  lastProof.set(id, record);
+  verify(message, d.proof).then((valid) => {
+    record.valid = valid;
+    d.owner = valid;
+  });
+}
 const clean = (s, n) => String(s ?? "").slice(0, n);
 function driver(p) {
-  const d = {};
+  const d = { proof: clean(p.proof, 100) };
   for (const k of ["name", "model", "plate", "status"]) d[k] = clean(p[k], 30);
   for (const k of ["mph", "score", "mult"])
     d[k] = Math.max(0, Math.min(1e10, Number(p[k]) || 0));
@@ -31,6 +49,7 @@ export class PartyManager {
     this.owner = false;
     this.started = false;
     this.id = "solo";
+    lastProof.clear();
     this.connections.clear();
     this.people.clear();
     clearTimeout(this.timeout);
@@ -92,7 +111,11 @@ export class PartyManager {
         const { type, value: v } = m;
         if (this.owner) {
           if (type === "ping") c.send({ type: "pong", value: [v, Date.now()] });
-          if (type === "stats" && v) this.people.set(id, driver(v));
+          if (type === "stats" && v) {
+            const d = driver(v);
+            validate(this.code, id, d);
+            this.people.set(id, d);
+          }
           if (type === "feed") this.broadcast("notice", clean(v, 100));
           if (type === "flash" && Number.isInteger(v?.key)) this.flash(v);
         } else {
@@ -107,7 +130,11 @@ export class PartyManager {
           }
           if (type === "board" && Array.isArray(v))
             this.people = new Map(
-              v.slice(0, 4).map(([k, d]) => [k, driver(d)]),
+              v.slice(0, 4).map(([k, d]) => {
+                const row = driver(d);
+                validate(this.code, k, row);
+                return [k, row];
+              }),
             );
           if (type === "start") this.started = true;
           if (type === "garage") this.started = false;
@@ -141,6 +168,7 @@ export class PartyManager {
     this.event(type, v);
   }
   stats(d) {
+    if (d.owner) d.proof = proofFor(payload(this.code, this.id, d));
     if (this.host) {
       this.people.set(this.id, d);
       this.send("board", [...this.people]);

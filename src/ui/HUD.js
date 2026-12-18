@@ -1,4 +1,10 @@
 import { roster } from "../physics/VehiclePhysics.js";
+import { Career, prices, lights, stages, catalog } from "../Career.js";
+let store;
+try {
+  store = window.localStorage;
+} catch {}
+export const career = new Career(store);
 export const $ = (id) => document.getElementById(id);
 const el = (tag, text, parent) => {
   const o = document.createElement(tag);
@@ -11,7 +17,7 @@ export function defaults(s) {
     color: s.color,
     finish: 0,
     hood: false,
-    wing: [0, 1, 1, 1, 0][s.i],
+    wing: [0, 1, 1, 1, 0, 0, 0, 0][s.i],
     split: true,
     tint: 26,
     rim: 0,
@@ -22,9 +28,7 @@ export function defaults(s) {
     neon: "#23fff0",
     plate: "SHIFT",
     banner: "NIGHT SHIFT",
-    steer: 50,
-    grip: 50,
-    ratio: 50,
+    lamp: 0,
   };
 }
 const panels = {
@@ -56,11 +60,8 @@ const panels = {
     ["ride", "Ride height · low → track", 80],
     ["camber", "Camber °", 10],
   ],
-  Tune: [
-    ["steer", "Steering response", 100],
-    ["grip", "Downforce / grip", 100],
-    ["ratio", "Top speed → acceleration", 100],
-  ],
+  Tune: [],
+  Driver: [],
 };
 export class HUD {
   constructor(change) {
@@ -74,7 +75,10 @@ export class HUD {
       ...data?.builds?.[i],
     }));
     $("nick").value = data?.nick || "Driver" + Math.floor(Math.random() * 999);
-    $("nick").oninput = () => this.save();
+    $("nick").oninput = () => {
+      this.save();
+      this.refresh();
+    };
     roster.forEach((s, i) => {
       const btn = el("button", "", $("cars"));
       el("small", "0" + (i + 1), btn);
@@ -87,7 +91,13 @@ export class HUD {
         this.tab = key;
         this.panel();
       };
-    this.select(data?.i || 0);
+    $("career").onclick = () => {
+      this.tab = "Driver";
+      this.panel();
+    };
+    $("identity").onclick = $("career").onclick;
+    $("route").onchange = () => this.panel();
+    this.select(career.owned["car" + data?.i] ? data.i : 0);
   }
   get spec() {
     return roster[this.i];
@@ -124,6 +134,29 @@ export class HUD {
     this.save();
     this.change();
   }
+  refresh() {
+    const c = career;
+    $("career").textContent =
+      "LV " +
+      c.level +
+      "   ·   " +
+      Math.floor(c.xp) +
+      " XP   /   " +
+      Math.floor(c.coins) +
+      " COINS" +
+      (c.heat ? "   •   HEAT " + c.heat + "/3" : "");
+    $("identity").hidden = !this.owner;
+    $("identity").textContent =
+      "♛ [OWNER] " + $("nick").value + " • " + this.tune.plate;
+    for (const [j, b] of [...$("cars").children].entries()) {
+      b.textContent = roster[j].make + " " + roster[j].id;
+      el("small", c.owned["car" + j] ? "OWNED" : prices[j] + " C", b);
+    }
+    for (const j of [3, 4])
+      $("route").options[j].textContent =
+        (j === 3 ? "A9 · Black Forest" : "Bay Bridge · Pacific") +
+        (c.owned["map" + j] ? "" : " • " + catalog["map" + j] + " C");
+  }
   panel() {
     const t = this.tune;
     document
@@ -131,6 +164,136 @@ export class HUD {
       .forEach((b) => b.classList.toggle("on", b.textContent === this.tab));
     const panel = $("options");
     panel.replaceChildren();
+    this.refresh();
+    const c = career,
+      i = this.i;
+    const button = (text, act, price = 0) => {
+      const b = el("button", text + (price ? " · " + price + " C" : ""), panel);
+      b.className = "purchase";
+      b.disabled = price > c.coins;
+      b.onclick = () => {
+        act();
+        this.save();
+        this.change();
+        this.panel();
+      };
+      return b;
+    };
+    const buy = (key, title) => button(title, () => c.buy(key), catalog[key]);
+    if (c.unsaved) el("p", "Storage unavailable · Session only", panel);
+    if (c.heat) {
+      el(
+        "p",
+        c.banned
+          ? "Party suspended · Finish a clean timed solo run of 1 km or more, or clear your record."
+          : "Party heat " + c.heat + "/3",
+        panel,
+      );
+      buy("clear", "Clear record");
+    }
+    const route = "map" + $("route").value;
+    if (catalog[route] && !c.owned[route]) buy(route, "Unlock route");
+    if (!c.owned["car" + i]) {
+      buy("car" + i, "Unlock " + this.spec.name);
+      el(
+        "p",
+        "Preview only · Earn coins in the BMW or another owned car.",
+        panel,
+      );
+    }
+    if (this.tab === "Tune") {
+      if (!c.owned["car" + i]) return;
+      const levels = c.upgrades[i] || [0, 0, 0];
+      ["Engine & Turbo", "Suspension & Tires", "Transmission & Aero"].forEach(
+        (title, k) => {
+          const n = levels[k];
+          el("label", title + " · " + (n ? "Stage " + n : "Stock"), panel);
+          const bar = el("progress", "", panel);
+          bar.max = 3;
+          bar.value = n;
+          el(
+            "small",
+            [
+              "+3% speed · +4.5% acceleration",
+              "+7% grip · faster lane changes",
+              "45 ms faster shifts · steadier at speed",
+            ][k],
+            panel,
+          );
+          if (n < 3)
+            button("Buy stage " + (n + 1), () => c.upgrade(i, k), stages[n]);
+        },
+      );
+      el(
+        "p",
+        "Stage 1 · 300 C   /   Stage 2 · 700 C   /   Stage 3 · 1400 C",
+        panel,
+      );
+    }
+    if (this.tab === "Driver") {
+      el("label", "Persona", panel);
+      const a = el("select", "", panel);
+      for (const name of [
+        "The Surgeon · smooth steering, wider passes",
+        "Adrenaline Junkie · +1 multiplier per event",
+        "Night Owl · +25% Midnight rewards",
+      ])
+        el("option", name, a);
+      a.selectedIndex = c.persona;
+      a.onchange = () => {
+        c.persona = a.selectedIndex;
+        c.save();
+        this.change();
+      };
+      if (c.owned.night) el("label", "Midnight Protocol · Owned", panel);
+      else buy("night", "Midnight Protocol");
+      el("p", "N · Midnight for 30s · 1.5× rewards · 90s recharge", panel);
+      if (this.owner) {
+        el("label", "Owner panel", panel);
+        button("Grant 10,000 test coins", () => {
+          c.coins += 10000;
+          c.save();
+        });
+        button("Reset recharge", () => {
+          c.ready = c.end = 0;
+          c.save();
+        });
+      }
+    }
+    if (this.tab === "Paint") {
+      el("label", "Headlights & DRLs", panel);
+      const a = el("select", "", panel);
+      [
+        "OEM Xenon White",
+        "8000K Ice Blue",
+        "Golden Yellow GT",
+        "Demon Crimson",
+        "Electric Violet",
+      ].forEach((name, j) =>
+        el(
+          "option",
+          name +
+            (c.owned["light" + j] ? "" : " · " + catalog["light" + j] + " C"),
+          a,
+        ),
+      );
+      a.selectedIndex = t.lamp;
+      const b = button("Unlock & equip", () => {
+        if (c.buy("light" + a.selectedIndex)) t.lamp = a.selectedIndex;
+      });
+      b.hidden = true;
+      a.onchange = () => {
+        const j = a.selectedIndex;
+        b.hidden = !!c.owned["light" + j];
+        b.disabled = c.coins < catalog["light" + j];
+        if (b.hidden) {
+          t.lamp = j;
+          this.save();
+          this.change();
+        }
+      };
+    }
+    document.querySelector("aside").scrollTop = 0;
     for (const [key, name, type, extra] of panels[this.tab]) {
       const l = el("label", name, panel),
         range = typeof type === "number",
@@ -161,6 +324,7 @@ export class HUD {
       a.oninput = () => {
         t[key] = check ? a.checked : range || select ? +a.value : a.value;
         if (range) out.value = t[key];
+        this.refresh();
         this.save();
         if (this.tab !== "Tune") this.change();
       };
@@ -207,6 +371,7 @@ export class HUD {
         const row = el("div", "", panel);
         row.className = "driver";
         el("b", i + 1 + "　" + d.name + " · " + d.model + "　", row);
+        if (d.owner) el("span", "♛ [OWNER] ", row).className = "crown";
         el("em", d.plate, row);
         el(
           "div",
@@ -226,7 +391,7 @@ export class HUD {
     $("speed").firstElementChild.textContent = Math.round(p.v * 2.23694);
     $("speed").querySelector("div").textContent =
       "G" + p.gear + "　 /　 " + (p.d / 1609.344).toFixed(2) + " MI";
-    document.querySelector("progress").value = p.rpm;
+    $("speed").querySelector("progress").value = p.rpm;
     $("combo").style.setProperty("--pct", c.time * 20 + "%");
     $("combo").firstElementChild.textContent = c.mult + "×";
     $("bank").textContent =

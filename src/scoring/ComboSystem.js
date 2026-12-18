@@ -12,6 +12,7 @@ export class ComboSystem {
     });
   }
   award(label, points, boost = 1) {
+    if (this.persona === 1) boost++;
     this.mult = Math.min(99, this.mult + boost);
     this.chain += points * this.mult;
     this.time = 5;
@@ -26,12 +27,16 @@ export class ComboSystem {
       this.last = null;
     } else {
       this.last = { side, t };
-      if (gap < 0.98) this.award("NEAR MISS", 500);
+      if (gap < (this.persona === 0 ? 1.26 : 0.98)) {
+        this.reward?.(12);
+        this.award("NEAR MISS", 500);
+      }
     }
   }
   bank() {
     if (this.chain) {
       this.total += this.chain;
+      this.reward?.(this.chain / 200);
       this.feed("banked " + this.chain.toLocaleString() + " pts");
       this.show("BANKED +" + this.chain.toLocaleString());
     }

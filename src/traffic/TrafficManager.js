@@ -7,13 +7,13 @@ export function random(n) {
 }
 export const lane = (n) => (n - 2) * 3.75;
 // Each stream translates at a common velocity. Rows own disjoint lane pairs.
-export function sample(seed, row, j, time, orders) {
+export function sample(seed, row, j, time, orders, four = false) {
   const key = row * 4 + j,
     r = (n) => random(seed + key * 71 + n);
   const kind = Math.floor(r(2) * 4),
     l = [4.45, 4.8, 7, 11][kind],
     w = kind < 2 ? 1.86 : 2.38;
-  const start = (row & 1) + 2 * j,
+  const start = (four ? 0.5 : row & 1) + 2 * j,
     flip = r(3) > 0.5 ? 1 : 0;
   const period = 10 + r(7) * 10,
     phase = time / period + r(5) * 3;
@@ -72,7 +72,7 @@ function vehicle(kind, color) {
   b(mat(0xcad3df), 0.42, 0.118, 0.04, 0, 0.55, l / 2);
   batch(p);
   const lamp = b(blink, 0.14, 0.116, 0.048, 0, 0.781, l / 2);
-  p.userData = { lamp };
+  p.userData = { lamp, tail };
   return p;
 }
 export class TrafficManager {
@@ -99,7 +99,8 @@ export class TrafficManager {
     this.orders = new Map();
     this.cars = [];
   }
-  reset(seed, density) {
+  reset(seed, density, four = false) {
+    this.four = four;
     this.seed = seed;
     this.density = density;
     this.orders.clear();
@@ -120,7 +121,7 @@ export class TrafficManager {
     for (let row = center - 1; row <= center + 10; row++)
       for (let j = 0; j < 2; j++) {
         if (random(this.seed + row * 33 + j + 71) > this.density) continue;
-        const c = sample(this.seed, row, j, time, this.orders),
+        const c = sample(this.seed, row, j, time, this.orders, this.four),
           dz = c.d - p.d;
         if (row < 2 || dz < -38 || dz > 420) continue;
         cars.push(c);
@@ -155,7 +156,8 @@ export class TrafficManager {
       counts[c.kind]++;
       o.visible = true;
       o.position.set(c.x, 0, p.d - c.d);
-      const { lamp } = o.userData;
+      const { lamp, tail } = o.userData;
+      tail.emissiveIntensity = 5 + 5 * (this.dark || 0);
       lamp.visible = !!c.signal && time % 0.64 < 0.32;
       lamp.position.x = c.signal * c.w * 0.445;
       if (n < 2 && c.d > p.d) {

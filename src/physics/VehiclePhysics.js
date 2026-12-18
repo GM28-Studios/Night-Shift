@@ -70,6 +70,48 @@ export const roster = [
     0.82,
     "#ff2144",
   ],
+  [
+    "Audi",
+    "RS6 Avant",
+    "C8",
+    "Twin-turbo V8",
+    591,
+    190,
+    4.99,
+    1.95,
+    1.49,
+    9.1,
+    0.98,
+    "#6395ce",
+  ],
+  [
+    "Toyota",
+    "GR Supra",
+    "A90",
+    "B58 turbo I6",
+    382,
+    155,
+    4.38,
+    1.85,
+    1.29,
+    8.1,
+    1.18,
+    "#ffbe27",
+  ],
+  [
+    "Chevrolet",
+    "Corvette Z06",
+    "C8",
+    "Flat-plane V8",
+    670,
+    195,
+    4.69,
+    2.02,
+    1.23,
+    10.4,
+    1.13,
+    "#e94720",
+  ],
 ].map(
   (
     [
@@ -127,8 +169,10 @@ export class VehiclePhysics {
     const { spec: s, tune: t } = this;
     this.immune = Math.max(0, this.immune - dt);
     this.beam = Math.max(0, this.beam - dt);
-    const ratio = 0.85 + t.ratio * 0.003,
-      max = (s.mph * 0.44704) / ratio;
+    const [engine, suspension, aero] = t.stages || [0, 0, 0];
+    this.shift = Math.max(0, (this.shift || 0) - dt);
+    const ratio = 1 + engine * 0.045,
+      max = s.mph * 0.44704 * (1 + engine * 0.03);
     const throttle = +!!(k.KeyW || k.ArrowUp),
       brake = k.KeyS || k.ArrowDown;
     this.v = Math.min(
@@ -142,23 +186,36 @@ export class VehiclePhysics {
               : k.Space
                 ? -7
                 : throttle
-                  ? s.accel * ratio * (1 - 0.92 * (this.v / max) ** 2)
+                  ? (this.shift ? 0 : s.accel) *
+                    ratio *
+                    (1 - 0.92 * (this.v / max) ** 2)
                   : -1.8),
       ),
     );
     const steer = +!!(k.KeyD || k.ArrowRight) - +!!(k.KeyA || k.ArrowLeft);
-    const grip = s.grip * (0.72 + t.grip * 0.0056) * (k.Space ? 0.36 : 1);
+    const grip = s.grip * (1 + suspension * 0.07) * (k.Space ? 0.36 : 1);
     const target =
-      steer * Math.min(this.v * 0.62, 7 + t.steer * 0.073) * Math.sqrt(grip);
+      steer *
+      Math.min(this.v * 0.62, 10.65 + suspension * 0.48) *
+      Math.sqrt(grip);
     this.vx +=
-      (target - this.vx) * (1 - Math.exp(-dt * grip * (5 + t.steer * 0.085)));
+      (target - this.vx) *
+      (1 -
+        Math.exp(
+          -dt *
+            grip *
+            (9.25 + suspension * 0.7) *
+            (t.persona === 0 ? 0.83 : 1) *
+            (!steer ? 1 + (aero * 0.17 * this.v) / max : 1),
+        ));
     this.x += this.vx * dt;
     this.d += this.v * dt;
     this.yaw =
       -Math.atan2(this.vx, Math.max(15, this.v)) *
       (k.Space ? 1.8 : s.i === 4 ? 1.1 : 0.68);
-    if (Math.abs(this.x) > 8.8) {
-      this.x = Math.sign(this.x) * 8.8;
+    const limit = t.four ? 6.9 : 8.8;
+    if (Math.abs(this.x) > limit) {
+      this.x = Math.sign(this.x) * limit;
       this.vx = 0;
       if (!this.immune) this.v *= 0.98;
     }
@@ -166,6 +223,7 @@ export class VehiclePhysics {
       limits = [0.22, 0.36, 0.5, 0.65, 0.81, 1.01];
     this.gear = 1 + limits.findIndex((n) => this.v / max < n);
     this.rpm = Math.max(0.12, this.v / max / limits[this.gear - 1]);
+    if (this.gear > old) this.shift = 0.18 - aero * 0.045;
     return this.gear > old;
   }
   hits(a) {

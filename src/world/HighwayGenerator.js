@@ -9,7 +9,13 @@ import {
   dispose,
 } from "../cars/CarBuilder.js";
 import { random } from "../traffic/TrafficManager.js";
-export const routes = ["Shuto Expressway", "I-110 Harbor Freeway", "FDR Drive"];
+export const routes = [
+  "Shuto Expressway",
+  "I-110 Harbor Freeway",
+  "FDR Drive",
+  "Autobahn A9",
+  "Pacific Coast Highway",
+];
 function texture(w, h, draw) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -78,23 +84,36 @@ export class HighwayGenerator {
     const g = (this.group = new T.Group());
     scene.add(g);
     this.id = id;
+    this.lampX = id === 3 ? 4.75 : id === 1 ? 8.8 : 6.8;
     const sunset = id === 1,
       rain = id === 2,
-      accent = [0x7141ff, 0xff8036, 0x45cfff][id];
-    scene.background = new T.Color([0x101439, 0xef937d, 0x25375a][id]);
-    scene.fog = new T.FogExp2(scene.background, rain ? 0.009 : 0.005);
+      accent = [0x7141ff, 0xff8036, 0x45cfff, 0x96bdff, 0xff785d][id];
+    scene.background = new T.Color(
+      [0x806fa4, 0xef937d, 0x66839c, 0x8c809d, 0x94bdc9][id],
+    );
+    scene.fog = new T.FogExp2(
+      scene.background,
+      rain || id === 4 ? 0.009 : id === 3 ? 0.007 : 0.005,
+    );
+    this.scene = scene;
+    this.base = scene.background.clone();
+    this.dark = 0;
+    this.midnight = new T.Color(0x060929);
     const sky = texture(8, 512, (c) => {
       const grad = c.createLinearGradient(0, 0, 0, 512);
       grad.addColorStop(0, "#02061b");
-      grad.addColorStop(0.4, sunset ? "#663f87" : "#101843");
+      grad.addColorStop(
+        0.4,
+        ["#354377", "#9a4587", "#3f5373", "#513e6e", "#4d758b"][id],
+      );
       grad.addColorStop(
         0.51,
-        sunset ? "#ff995e" : rain ? "#547196" : "#493c91",
+        ["#ac87af", "#ff995e", "#849bae", "#da9180", "#acd3db"][id],
       );
       c.fillStyle = grad;
       c.fillRect(0, 0, 8, 512);
     });
-    mesh(
+    this.sky = mesh(
       g,
       new T.SphereGeometry(680, 36, 28),
       mat(0, 0, 1, { emissive: 0xffffff, emissiveMap: sky, fog: false }),
@@ -114,49 +133,89 @@ export class HighwayGenerator {
     });
     asphalt.repeat.set(2, 60);
     this.map = asphalt;
-    const road = mat(0xbfc5da, 0.34, rain ? 0.53 : 0.88, {
-      map: asphalt,
-      roughnessMap: asphalt,
-    });
-    mesh(g, new T.PlaneGeometry(21, 600), road, 0, 0, -240).rotation.x =
-      -Math.PI / 2;
+    const road = mat(
+      sunset ? 0xffe3cb : id === 3 ? 0x666777 : 0xbfc5da,
+      0.34,
+      rain ? 0.53 : 0.88,
+      {
+        map: asphalt,
+        roughnessMap: asphalt,
+      },
+    );
+    mesh(
+      g,
+      new T.PlaneGeometry(sunset ? 26 : id === 3 ? 16 : 21, 600),
+      road,
+      0,
+      0,
+      -240,
+    ).rotation.x = -Math.PI / 2;
     const block = new T.Group(),
       rail = mat(0x667489),
       line = mat(0xb5c4df),
+      sodium = led(0xff7d21),
       light = led(sunset ? 0xffb369 : 0xb9eaff),
       neon = led(accent);
-    const windows = texture(128, 256, (c) => {
-      c.fillStyle = "#0c1022";
-      c.fillRect(0, 0, 128, 256);
-      for (let j = 0; j < 512; j++) {
-        c.fillStyle =
-          random(j) > 0.79 ? (j % 3 ? "#7fbadd" : "#ffcf87") : "#19243b";
-        c.fillRect((j % 16) * 8, Math.floor(j / 16) * 8, 5, 4);
-      }
-    });
-    const tower = mat(0x252742, 0.1, 0.6, {
-      map: windows,
-      emissiveMap: windows,
-      emissive: 0xffffff,
-      emissiveIntensity: 1.2,
-    });
+    if (id < 3) {
+      const windows = texture(128, 256, (c) => {
+        c.fillStyle = "#0c1022";
+        c.fillRect(0, 0, 128, 256);
+        for (let j = 0; j < 512; j++) {
+          c.fillStyle =
+            random(j) > 0.79 ? (j % 3 ? "#7fbadd" : "#ffcf87") : "#19243b";
+          c.fillRect((j % 16) * 8, Math.floor(j / 16) * 8, 5, 4);
+        }
+      });
+      const tower = mat(0x252742, 0.1, 0.6, {
+        map: windows,
+        emissiveMap: windows,
+        emissive: 0xffffff,
+        emissiveIntensity: 1.2,
+      });
+
+      this.tower = tower;
+    }
     const b = (...args) => box(block, ...args);
     for (let j = 0; j < 14; j++)
-      for (let k = 0; k < 4; k++)
-        b(line, 0.124, 0.012, 4, (k - 1.5) * 3.75, 0.007, -j * 10);
+      for (let k = 0; k < (id === 3 ? 3 : 4); k++)
+        b(
+          line,
+          0.124,
+          0.012,
+          id === 3 ? 6 : 4,
+          (k - (id === 3 ? 1 : 1.5)) * 3.75,
+          0.007,
+          -j * 10,
+        );
     for (const q of [-1, 1]) {
-      b(rail, 0.52, 1, 140, q * 10, 0.39, -70);
-      b(neon, 0.055, 0.044, 140, q * 9.694, 0.72, -70);
-      b(line, 0.14, 0.012, 140, q * 9.32, 0.007, -70);
-      for (let j = 0; j < 5; j++) {
-        b(rail, 0.134, 7, 0.14, q * 9.9, 3.5, -j * 28);
-        b(rail, 4.2, 0.11, 0.18, q * 7.9, 7, -j * 28);
-        b(light, 2, 0.105, 0.45, q * 6.8, 6.9, -j * 28);
+      const edge = id === 3 ? 7.95 : sunset ? 12 : 10;
+      if (id === 0 || rain) b(rail, 0.52, 1, 140, q * edge, 0.39, -70);
+      else {
+        for (const y of [0.42, 0.8]) b(rail, 0.15, 0.16, 140, q * edge, y, -70);
+        for (let j = 0; j < 28; j++)
+          b(rail, 0.13, 1, 0.14, q * edge, 0.45, -5 * j);
       }
+      if (id === 0 || id === 4)
+        b(neon, 0.055, 0.044, 140, q * 9.694, 0.72, -70);
+      b(line, 0.14, 0.012, 140, q * (edge - 0.57), 0.007, -70);
+      for (let j = 0; j < 5; j++) {
+        b(rail, 0.134, 7, 0.14, q * (edge - 0.1), 3.5, -j * 28);
+        b(rail, 4.2, 0.11, 0.18, q * (edge - 2.1), 7, -j * 28);
+        b(
+          id === 0 && q < 0 ? sodium : light,
+          2,
+          0.105,
+          0.45,
+          q * (edge - 3.2),
+          6.9,
+          -j * 28,
+        );
+      }
+      if (id >= 3 || (rain && q > 0)) continue;
       for (let j = 0; j < 10; j++) {
         const h = 9 + random(j + q * 32) * (rain ? 97 : sunset ? 24 : 62);
         b(
-          tower,
+          this.tower,
           14,
           h + 9,
           13,
@@ -200,8 +259,20 @@ export class HighwayGenerator {
       b(
         label(
           q < 0
-            ? ["C1   SHUTO", "110   HARBOR", "FDR   NORTH"][id]
-            : ["TOKYO   ↑", "LOS ANGELES   ↑", "MANHATTAN   ↑"][id],
+            ? [
+                "C1   SHUTO",
+                "110   HARBOR",
+                "FDR   NORTH",
+                "A9   FREI",
+                "CA   1",
+              ][id]
+            : [
+                "TOKYO   ↑",
+                "LOS ANGELES   ↑",
+                "MANHATTAN   ↑",
+                "WALD   ↑",
+                "BAY BRIDGE ↑",
+              ][id],
           "#09564c",
           "#ffffff",
         ),
@@ -212,6 +283,146 @@ export class HighwayGenerator {
         6.91,
         -71.6,
       );
+    this.fixture = light;
+    this.beacon = id === 3 ? led(0xff0420) : null;
+    const steel = mat(0x29354e),
+      rust = mat(0xac442d),
+      pine = mat(0x122e28),
+      rock = mat(0x514f60);
+    const beam = (m, x, y, z, X, Y, Z, r = 0.13) => {
+      const dir = new T.Vector3(X - x, Y - y, Z - z);
+      const part = b(
+        m,
+        r,
+        r,
+        dir.length(),
+        (x + X) / 2,
+        (y + Y) / 2,
+        (z + Z) / 2,
+      );
+      part.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 0, 1),
+        dir.normalize(),
+      );
+    };
+    const puddle = mat(0x27394a, 0.78, 0.05);
+    if (!id) {
+      for (const q of [-1, 1])
+        for (let j = 0; j < 4; j++) {
+          b(
+            steel,
+            0.14,
+            0.86,
+            140,
+            q * (10 - j * j * 0.088),
+            1.32 + j * 0.78,
+            -70,
+          ).rotation.z = q * j * 0.17;
+          b(
+            rail,
+            0.16,
+            0.06,
+            140,
+            q * (9.9 - j * j * 0.088),
+            1.6 + j * 0.78,
+            -70,
+          );
+        }
+      for (const z of [-7, -72, -113]) {
+        for (const y of [5.7, 7]) b(steel, 20, 0.16, 0.18, 0, y, z);
+        for (let k = -10; k < 10; k += 2) beam(rail, k, 5.7, z, k + 2, 7, z);
+      }
+    } else if (sunset) {
+      const deck = b(rail, 80, 1.2, 10, 0, 9, -42);
+      deck.rotation.y = 0.46;
+      for (const q of [-1, 1]) b(rail, 2, 10, 3, q * 14, 4, -42 - q * 7);
+      b(sodium, 0.17, 0.025, 140, -10, 0.025, -70);
+    } else if (rain) {
+      for (const y of [4, 9]) b(steel, 6, 0.55, 140, -13, y, -70);
+      for (let j = 0; j < 14; j++) {
+        const z = -10 * j;
+        b(steel, 0.49, 10, 0.63, -10.7, 4, z);
+        beam(rail, -10.6, 4, z, -10.6, 9, z - 10, 0.29);
+        b(light, 0.22, 0.15, 2, -10.3, 4, z);
+        mesh(
+          block,
+          new T.CircleGeometry(1, 14),
+          puddle,
+          random(j) * 16 - 8,
+          0.016,
+          z,
+        ).rotation.x = -Math.PI / 2;
+      }
+    } else if (id === 3) {
+      for (const q of [-1, 1]) {
+        for (let j = 0; j < 74; j++) {
+          const h = 3 + random(j * 17 + q) * 10;
+          mesh(
+            block,
+            new T.ConeGeometry(h * 0.29, h, 7),
+            pine,
+            q * (10 + random(j) * 12),
+            h * 0.46,
+            -j * 1.9,
+          );
+        }
+        for (let j = 0; j < 5; j++)
+          mesh(block, new T.ConeGeometry(38, 33, 9), rock, q * 59, 3, -j * 31);
+        const x = q * 33,
+          z = q < 0 ? -43 : -119;
+        b(rail, 0.65, 32, 0.65, x, 16, z);
+        for (let j = 0; j < 3; j++)
+          beam(
+            rail,
+            x,
+            32,
+            z,
+            x + 10 * Math.sin(j * 2.094),
+            32 + 10 * Math.cos(j * 2.094),
+            z,
+            0.54,
+          );
+        b(this.beacon, 0.8, 0.6, 0.8, x, 32, z + 0.5);
+      }
+    } else {
+      for (let j = 0; j < 13; j++)
+        mesh(
+          block,
+          new T.DodecahedronGeometry(8 + random(j) * 4),
+          rock,
+          -21,
+          3,
+          -j * 12,
+        );
+      for (let j = 0; j < 14; j++) b(steel, 20, 0.025, 0.13, 0, 0.018, -j * 10);
+    }
+    if (rain || id === 4) {
+      b(mat(0x255978, 0.65, 0.14), 230, 0.3, 140, 126, -3, -70);
+      for (let j = 0; j < 40; j++)
+        b(
+          neon,
+          random(j) * 3,
+          0.055,
+          0.17,
+          14 + random(j + 9) * 50,
+          -2.81,
+          -j * 3.5,
+        );
+      const center = rain ? 58 : 0;
+      for (const q of [-1, 1]) {
+        const x = center + q * 11;
+        b(rust, 1.6, 39, 2, x, 15, -70);
+        for (let j = 0; j < 35; j++) {
+          const z = -j * 4,
+            y = 8 + 25 * (1 - Math.abs(z + 70) / 70) ** 2;
+          const next = 8 + 25 * (1 - Math.abs(z + 66) / 70) ** 2;
+          beam(rust, x, y, z, x, next, z - 4, 0.38);
+          b(sodium, 0.082, y, 0.082, x, y / 2, z);
+        }
+      }
+      for (const y of [12, 26, 33]) b(rust, 23, 1.4, 1.4, center, y, -70);
+      if (rain) b(steel, 24, 1, 140, center, 1, -70);
+    }
     batch(block);
     this.chunks = [
       block,
@@ -264,7 +475,7 @@ export class HighwayGenerator {
     });
     this.lamps = Array.from({ length: 6 }, (_, i) => {
       const o = new T.PointLight(
-        sunset ? 0xff9041 : i % 2 ? 0x87afff : 0xcabfff,
+        sunset || (!id && i % 2 === 0) ? 0xff9041 : i % 2 ? 0x87afff : 0xcabfff,
         85,
         23,
       );
@@ -293,7 +504,19 @@ export class HighwayGenerator {
       g.add(this.rain);
     }
   }
+  night(active, dt) {
+    this.dark += ((active ? 1 : 0) - this.dark) * (1 - Math.exp(-dt * 3));
+    this.scene.fog.color.copy(this.base).lerp(this.midnight, this.dark);
+    this.sky.material.emissive.setRGB(
+      1 - 0.97 * this.dark,
+      1 - 0.95 * this.dark,
+      1 - 0.78 * this.dark,
+    );
+    this.fixture.emissiveIntensity = 4 + this.dark * 4;
+    for (const lamp of this.lamps) lamp.intensity = 85 + this.dark * 32;
+  }
   update(d, t, cars, x, fire) {
+    if (this.beacon) this.beacon.emissiveIntensity = t % 1.4 < 0.34 ? 12 : 0.2;
     const nearby = cars.filter((a) => a.d > d).slice(0, 6);
     this.reflections.forEach((o, j) => {
       if (j < 6) {
@@ -306,7 +529,7 @@ export class HighwayGenerator {
       } else {
         const n = j - 7;
         o.position.set(
-          n % 2 ? 6.8 : -6.8,
+          n % 2 ? this.lampX : -this.lampX,
           0.02,
           (d % 28) - Math.floor(n / 2) * 28 + 6,
         );
@@ -316,7 +539,7 @@ export class HighwayGenerator {
     this.chunks.forEach((o, j) => (o.position.z = (d % 140) + 140 - j * 140));
     this.lamps.forEach((o, j) =>
       o.position.set(
-        j % 2 ? 6.8 : -6.8,
+        j % 2 ? this.lampX : -this.lampX,
         6.55,
         (d % 28) - Math.floor(j / 2) * 28,
       ),

@@ -520,3 +520,99 @@ progress {
     top: 24%;
   }
 }
+#cars {
+  overflow-x: auto;
+  gap: 6px;
+  padding-right: 46px;
+}
+#cars button {
+  min-width: 107px;
+  padding: 5px;
+  font-size: 12px;
+}
+#cars small {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--mint);
+  font-size: 10px;
+}
+#version {
+  position: absolute;
+  right: 9px;
+  top: 15px;
+  padding: 3px;
+  background: none;
+  border: 0;
+  color: #aabcd4;
+}
+#career {
+  margin-left: auto;
+  color: var(--mint);
+  font: bold 13px Consolas;
+}
+#party {
+  margin-left: 0;
+}
+.crown {
+  color: #ffd555;
+  animation: crown 1.4s infinite alternate;
+}
+@keyframes crown {
+  to {
+    text-shadow: 0 0 9px crimson;
+    color: #ff965b;
+  }
+}
+#ability {
+  position: absolute;
+  bottom: 9%;
+  left: 3%;
+  width: 94px;
+  height: 94px;
+  border-radius: 50%;
+  background:
+    radial-gradient(#10102a 62%, transparent 64%),
+    conic-gradient(#b590ff var(--charge, 100%), #32364d 0);
+  white-space: pre-line;
+  font: bold 12px Consolas;
+}
+.purchase {
+  width: 100%;
+  margin-top: 9px;
+  color: var(--mint);
+}
+#options progress {
+  width: 100%;
+  margin: 7px 0;
+}
+#options small {
+  font-size: 10px;
+}
+#options p,
+#payout {
+  line-height: 1.5;
+  color: #c5d5ee;
+}
+nav {
+  gap: 1px;
+}
+nav button {
+  padding: 3px;
+  font-size: 11px;
+}
+#feed {
+  bottom: 25%;
+}
+#access {
+  max-width: 420px;
+}
+@media (max-width: 850px) {
+  header strong {
+    font-size: 13px;
+  }
+  #career,
+  #identity {
+    font-size: 10px;
+    padding: 4px;
+  }
+}
