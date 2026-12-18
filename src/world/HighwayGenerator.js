@@ -1,4 +1,5 @@
 import { curve, curveMaterial } from "./Curve.js";
+import { conditions, conditionKey, roadEffects } from "../Conditions.js";
 import * as T from "three";
 import {
   box,
@@ -81,7 +82,7 @@ export function studio(scene) {
   return p;
 }
 export class HighwayGenerator {
-  constructor(scene, id, graphics = {}) {
+  constructor(scene, id, graphics = {}, condition = "dry") {
     this.phase = { value: 0 };
     this.range =
       graphics.preset === "performance"
@@ -89,38 +90,48 @@ export class HighwayGenerator {
         : graphics.preset === "quality"
           ? 520
           : 385;
-    const dry = graphics.weather === "off",
-      minimal = graphics.weather === "minimal";
+    const surface = conditions[conditionKey(condition)];
+    const { rain, reflections, minimal } = roadEffects(condition, graphics);
+    const suppressReflections = !reflections;
+    const overcast = condition === "damp",
+      wet = condition === "wet";
     const g = (this.group = new T.Group());
     scene.add(g);
     this.id = id;
     this.lampX = id === 3 ? 4.75 : id === 1 ? 8.8 : 6.8;
     const sunset = id === 1,
-      rain = id === 2,
+      waterfront = id === 2,
       accent = [0x7141ff, 0xff8036, 0x45cfff, 0x96bdff, 0xff785d][id];
     scene.background = new T.Color(
       [0x806fa4, 0xef937d, 0x66839c, 0x8c809d, 0x94bdc9][id],
     );
-    scene.fog = new T.FogExp2(
-      scene.background,
-      rain || id === 4 ? 0.009 : id === 3 ? 0.007 : 0.005,
-    );
+    if (overcast || wet)
+      scene.background.lerp(new T.Color(wet ? 0x465978 : 0x8995ae), 0.75);
+    scene.fog = new T.FogExp2(scene.background, surface.fog);
     this.scene = scene;
     this.base = scene.background.clone();
-    if (this.range === 180) scene.fog.density = 0.014;
+    if (this.range === 180) scene.fog.density = 0.01 + surface.fog * 0.5;
     else if (this.range === 520) scene.fog.density *= 0.7;
     this.dark = 0;
     this.midnight = new T.Color(0x060929);
     const sky = texture(8, 512, (c) => {
       const grad = c.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, "#02061b");
+      grad.addColorStop(0, wet ? "#070e20" : overcast ? "#273445" : "#02061b");
       grad.addColorStop(
         0.4,
-        ["#354377", "#9a4587", "#3f5373", "#513e6e", "#4d758b"][id],
+        wet
+          ? "#293950"
+          : overcast
+            ? "#566477"
+            : ["#354377", "#9a4587", "#3f5373", "#513e6e", "#4d758b"][id],
       );
       grad.addColorStop(
         0.51,
-        ["#ac87af", "#ff995e", "#849bae", "#da9180", "#acd3db"][id],
+        wet
+          ? "#687e96"
+          : overcast
+            ? "#adb8c4"
+            : ["#ac87af", "#ff995e", "#849bae", "#da9180", "#acd3db"][id],
       );
       c.fillStyle = grad;
       c.fillRect(0, 0, 8, 512);
@@ -148,16 +159,16 @@ export class HighwayGenerator {
     const road = mat(
       sunset ? 0xffe3cb : id === 3 ? 0x666777 : 0xbfc5da,
       0.34,
-      rain ? 0.53 : 0.88,
+      wet ? 0.53 : 0.92,
       {
         map: asphalt,
         roughnessMap: asphalt,
       },
     );
-    if (dry) {
+    if (suppressReflections) {
       road.metalness = 0;
       road.roughnessMap = null;
-      road.roughness = 1;
+      road.roughness = condition === "dry" ? 0.86 : 1;
       road.envMapIntensity = 0;
     }
     curveMaterial(road, this.phase);
@@ -218,7 +229,7 @@ export class HighwayGenerator {
         );
     for (const q of [-1, 1]) {
       const edge = id === 3 ? 7.95 : sunset ? 12 : 10;
-      if (id === 0 || rain) b(rail, 0.52, 1, 140, q * edge, 0.39, -70);
+      if (id === 0 || waterfront) b(rail, 0.52, 1, 140, q * edge, 0.39, -70);
       else {
         for (const y of [0.42, 0.8]) b(rail, 0.15, 0.16, 140, q * edge, y, -70);
         for (let j = 0; j < 28; j++)
@@ -240,9 +251,9 @@ export class HighwayGenerator {
           -j * 28,
         );
       }
-      if (id >= 3 || (rain && q > 0)) continue;
+      if (id >= 3 || (waterfront && q > 0)) continue;
       for (let j = 0; j < 10; j++) {
-        const h = 9 + random(j + q * 32) * (rain ? 97 : sunset ? 24 : 62);
+        const h = 9 + random(j + q * 32) * (waterfront ? 97 : sunset ? 24 : 62);
         b(
           this.tower,
           14,
@@ -366,24 +377,29 @@ export class HighwayGenerator {
       deck.rotation.y = 0.46;
       for (const q of [-1, 1]) b(rail, 2, 10, 3, q * 14, 4, -42 - q * 7);
       b(sodium, 0.17, 0.025, 140, -10, 0.025, -70);
-    } else if (rain) {
+    } else if (waterfront) {
       for (const y of [4, 9]) b(steel, 6, 0.55, 140, -13, y, -70);
       for (let j = 0; j < 14; j++) {
         const z = -10 * j;
         b(steel, 0.49, 10, 0.63, -10.7, 4, z);
         beam(rail, -10.6, 4, z, -10.6, 9, z - 10, 0.29);
         b(light, 0.22, 0.15, 2, -10.3, 4, z);
-        if (!dry)
-          mesh(
-            block,
-            new T.CircleGeometry(1, 14),
-            puddle,
-            random(j) * 16 - 8,
-            0.016,
-            z,
-          ).rotation.x = -Math.PI / 2;
       }
-    } else if (id === 3) {
+    }
+    if (wet && reflections) {
+      for (let j = 0; j < 14; j++) {
+        const z = -j * 10;
+        mesh(
+          block,
+          new T.CircleGeometry(1, 14),
+          puddle,
+          random(j) * 16 - 8,
+          0.016,
+          z,
+        ).rotation.x = -Math.PI / 2;
+      }
+    }
+    if (id === 3) {
       for (const q of [-1, 1]) {
         for (let j = 0; j < 74; j++) {
           const h = 3 + random(j * 17 + q) * 10;
@@ -414,7 +430,7 @@ export class HighwayGenerator {
           );
         b(this.beacon, 0.8, 0.6, 0.8, x, 32, z + 0.5);
       }
-    } else {
+    } else if (id === 4) {
       for (let j = 0; j < 13; j++)
         mesh(
           block,
@@ -426,7 +442,7 @@ export class HighwayGenerator {
         );
       for (let j = 0; j < 14; j++) b(steel, 20, 0.025, 0.13, 0, 0.018, -j * 10);
     }
-    if (rain || id === 4) {
+    if (waterfront || id === 4) {
       b(mat(0x255978, 0.65, 0.14), 230, 0.3, 140, 126, -3, -70);
       for (let j = 0; j < 40; j++)
         b(
@@ -438,7 +454,7 @@ export class HighwayGenerator {
           -2.81,
           -j * 3.5,
         );
-      const center = rain ? 58 : 0;
+      const center = waterfront ? 58 : 0;
       for (const q of [-1, 1]) {
         const x = center + q * 11;
         b(rust, 1.6, 39, 2, x, 15, -70);
@@ -451,7 +467,7 @@ export class HighwayGenerator {
         }
       }
       for (const y of [12, 26, 33]) b(rust, 23, 1.4, 1.4, center, y, -70);
-      if (rain) b(steel, 24, 1, 140, center, 1, -70);
+      if (waterfront) b(steel, 24, 1, 140, center, 1, -70);
     }
     batch(block);
     for (const o of block.children) {
@@ -521,7 +537,7 @@ export class HighwayGenerator {
     ];
     g.add(...this.chunks);
     // Broken specular streaks supplement the local point lights at grazing angles.
-    const streak = dry
+    const streak = suppressReflections
       ? null
       : texture(64, 256, (c) => {
           for (let y = 0; y < 256; y++) {
@@ -541,11 +557,11 @@ export class HighwayGenerator {
           }
         });
     this.reflections = Array.from(
-      { length: dry ? 0 : minimal ? 7 : 19 },
+      { length: suppressReflections ? 0 : minimal ? 7 : 19 },
       (_, j) => {
         const m = led(
           j < 7 ? 0xff001b : sunset ? 0xff8738 : 0x739dff,
-          rain ? 1.32 : 0.8,
+          wet ? 1.32 : 0.42,
         );
         Object.assign(m, {
           map: streak,
@@ -576,7 +592,7 @@ export class HighwayGenerator {
       return o;
     });
     for (const o of this.reflections) curveMaterial(o.material, this.phase);
-    if (rain && !dry) {
+    if (rain) {
       const a = [];
       for (
         let j = 0;

@@ -48,10 +48,10 @@ test("Both full sweeps multiply banked points and XP once and expire after nine 
       c.step(0.6, 30, (i - (lanes - 1) / 2) * 3.75);
     assert.equal(c.flow, lanes === 4 ? 1.5 : 1.75);
     assert.equal(calls.filter((x) => x.includes("FULL SWEEP")).length, 1);
-    c.pass(0.5, 1, 4);
+    c.pass(0.36, 1, 4, { key: 99 }, 40);
     c.bank();
     assert.equal(c.total, 1000 * c.flow);
-    assert.equal(xp, 17 * c.flow);
+    assert.equal(xp, 15 * c.flow);
     c.step(9.1, 0, 0);
     assert.equal(c.flow, 1);
   }
@@ -63,18 +63,20 @@ test("Stunts require crossing events and tight windows", () => {
     () => {},
   );
   for (const x of [-7.5, -3.75, 0, 3.75]) c.step(0.29, 45, x);
-  c.pass(0.1, 1, 2, { moving: true }, 75);
-  c.pass(0.5, -1, 2.15);
-  c.pass(0.4, 1, 2.9);
+  c.pass(0.09, 1, 2, { moving: true, key: 1 }, 75);
+  c.pass(0.35, -1, 2.15, { key: 2 }, 75);
+  c.pass(0.4, 1, 2.9, { key: 3 }, 75);
   c.mult = 10;
-  for (let i = 0; i < 101; i++) c.step(0.1, 80, 3.75);
+  for (let i = 0; i < 101; i++) {
+    if (i > 0 && i % 25 === 0) c.pass(0.4, 1, 2.9 + i / 10, { key: i }, 80);
+    c.step(0.1, 80, 3.75);
+  }
   for (const name of [
     "LANE SPLITTER",
     "PIXEL PERFECT",
     "GHOST CUT",
     "TRIPLE THREAT",
     "APEX PREDATOR",
-    "HIGH SPEED CRUISING",
   ])
     assert.ok(
       labels.some(([msg]) => msg.startsWith(name)),
@@ -82,7 +84,7 @@ test("Stunts require crossing events and tight windows", () => {
     );
   assert.equal(labels.filter(([, tier]) => tier === "rare").length, 4);
 });
-test("Draft, late braking and a fast-lane flash are tied to the actual vehicle", () => {
+test("Late braking and a fast-lane flash are tied to the actual vehicle", () => {
   const events = [],
     c = new ComboSystem(
       (msg) => events.push(msg),
@@ -90,18 +92,14 @@ test("Draft, late braking and a fast-lane flash are tied to the actual vehicle",
     );
   const p = { v: 30, x: -7.5, spec: roster[0], d: 0 },
     car = { x: -7.5, d: 7, w: 2, l: 5, key: 123 };
-  c.observe(car, p, true, 0.7, 2);
+  c.observe(car, p, true, 1.51, 2);
   p.v = 22;
+  p.x = -6.6;
   c.observe(car, p, true, 0.1, 2.1);
   c.flash = { time: 1, key: 123, x: -7.5 };
   car.x = -3.75;
-  c.pass(2, 3.75, 3, car);
-  for (const name of [
-    "DRAFTING",
-    "LATE BRAKER",
-    "HIGH BEAM BULLY",
-    "CLEAN PASS",
-  ])
+  c.pass(2, 3.75, 3, car, 35);
+  for (const name of ["LATE BRAKER", "HIGH BEAM BULLY"])
     assert.ok(
       events.some((msg) => msg.startsWith(name)),
       name,

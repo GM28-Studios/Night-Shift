@@ -1,3 +1,4 @@
+import { conditions, conditionKey } from "../Conditions.js";
 // Reference power in mechanical hp and approximate maximum speed in mph.
 export const roster = [
   [
@@ -154,6 +155,8 @@ export class VehiclePhysics {
       d: 0,
       v: 0,
       vx: 0,
+      steering: 0,
+      surface: conditions[conditionKey(tune.condition)],
       gear: 1,
       rpm: 0.12,
       immune: 0,
@@ -190,7 +193,7 @@ export class VehiclePhysics {
         this.v +
           dt *
             (brake
-              ? -17
+              ? -17 * this.surface.braking
               : k.Space
                 ? -7
                 : throttle
@@ -201,21 +204,34 @@ export class VehiclePhysics {
       ),
     );
     const steer = +!!(k.KeyD || k.ArrowRight) - +!!(k.KeyA || k.ArrowLeft);
-    const grip = s.grip * (1 + suspension * 0.07) * (k.Space ? 0.36 : 1);
+    // Only the input changes road-relative x. Banking belongs to the camera and meshes.
+    const speedFraction = Math.min(
+      1,
+      Math.max(0, (this.v / 0.44704 - 100) / 60),
+    );
+    const highSpeed = speedFraction ** 2 * (3 - 2 * speedFraction);
+    const traction =
+      this.surface.grip + (1 - this.surface.grip) * suspension * 0.11;
+    const inputRate = steer
+      ? (t.persona === 0 ? 7 : 8.5) * (1 + 0.035 * suspension)
+      : 22;
+    this.steering += (steer - this.steering) * -Math.expm1(-inputRate * dt);
+    const slide = k.Space ? 0.36 : 1;
+    const lock = 6.9225 * (1 + 0.018 * suspension) * (1 - 0.18 * highSpeed);
     const target =
-      steer *
-      Math.min(this.v * 0.62, 10.65 + suspension * 0.48) *
-      Math.sqrt(grip);
-    this.vx +=
-      (target - this.vx) *
-      (1 -
-        Math.exp(
-          -dt *
-            grip *
-            (9.25 + suspension * 0.7) *
-            (t.persona === 0 ? 0.83 : 1) *
-            (!steer ? 1 + (aero * 0.17 * this.v) / max : 1),
-        ));
+      this.steering *
+      Math.min(0.4 * this.v, lock) *
+      Math.sqrt(s.grip * slide) *
+      (1 - (1 - traction) * 0.32 * Math.abs(this.steering));
+    const settling = steer ? 1 : 1 + (aero * 0.12 * this.v) / max;
+    const rate =
+      12 *
+      s.grip *
+      (1 + suspension * 0.045) *
+      slide *
+      settling *
+      traction ** (1.4 + 0.55 * highSpeed);
+    this.vx += (target - this.vx) * -Math.expm1(-rate * dt);
     this.x += this.vx * dt;
     this.d += this.v * dt;
     this.yaw =
@@ -243,6 +259,7 @@ export class VehiclePhysics {
   }
   crash() {
     this.v *= 0.24;
+    this.steering = 0;
     this.vx = 0;
     this.immune = 2.4;
   }

@@ -1,7 +1,8 @@
+import { conditionKey } from "../Conditions.js";
 import { crewProfile } from "./Session.js";
 import { Peer } from "peerjs";
 import { verify, proofFor } from "./Owner.js";
-const prefix = "slipstream-ns-v3-";
+const prefix = "slipstream-ns-v31-";
 const payload = (code, id, d) => JSON.stringify([code, id, d.name, d.plate]);
 let lastProof = new Map();
 function validate(code, id, d) {
@@ -139,6 +140,8 @@ export class PartyManager {
                 return [k, row];
               }),
             );
+          if (type === "settings" || type === "start")
+            v.condition = conditionKey(v.condition);
           if (type === "start") {
             this.started = true;
             this.team = !!v.team;
@@ -226,6 +229,7 @@ export class PartyManager {
     this.run = this.now + (this.peer ? 4500 : 3100);
     this.broadcast("start", {
       ...settings,
+      condition: conditionKey(settings.condition),
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
       start: this.run,
     });

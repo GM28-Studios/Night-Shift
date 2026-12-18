@@ -1,4 +1,4 @@
-# Slipstream • Night Shift v3.0
+# Slipstream • Night Shift v3.1
 
 A keyboard-driven, four- and five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
 
@@ -21,7 +21,7 @@ Open the gear in the garage. The first visit selects Performance for up to four 
 
 | Preset | Render scale | Effects |
 | --- | --- | --- |
-| Performance | 0.7× | Direct framebuffer, 30 FPS cap, dry road, no rain, shorter draw distance |
+| Performance | 0.7× | Direct framebuffer, 30 FPS cap, rain and reflection effects disabled, shorter draw distance |
 | Auto | 0.65–1.5× | Adapts every two seconds during runs |
 | Balanced | 1× | Medium bloom, reflections and route weather |
 | Quality | Device scale up to 2× | Stronger bloom, denser rain and longer visibility |
@@ -56,14 +56,14 @@ The game targets desktop keyboards. It does not include touch pedals, gamepad co
 - **Body** adjusts the carbon hood, splitter and canards, spoiler, window transmission, plate and banner. Plate text is limited to eight characters. The banner supports 22 characters and suggested phrases.
 - **Wheels** adjusts rim style, caliper color, vertical body offset and camber. Tire centers compensate for camber.
 - **Tune** offers three permanent stages per car and category. Each track costs 300, 700 and 1,400 coins in order. Engine & Turbo adds 3% maximum speed and 4.5% acceleration per stage. Suspension & Tires improves steering and grip. Transmission & Aero shortens shifts by 45 ms per stage and settles lateral motion faster at speed.
-- **Driver** selects a persona. The Surgeon smooths steering and allows 1.26 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Scroll down in Driver to choose one of five visor finishes, a helmet shell and accent color. All helmet finishes are free.
+- **Driver** selects a persona. The Surgeon smooths steering and allows 0.55 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Scroll down in Driver to choose one of five visor finishes, a helmet shell and accent color. All helmet finishes are free.
 - **Paint → Headlights & DRLs** unlocks account-wide colors for 100–400 coins. Each car retains its own choice.
 
 ## Career and Midnight Protocol
 
 Choose the BMW M4, Nissan GT-R or Toyota Supra for free. Body → License plate sets a single eight-character plate across all cars. On first load v3 imports the last selected v2 plate. Buy Nitrous under Driver for 100 coins at level one. Select a locked car to preview it and see its purchase button. Select a locked route to buy it in the studio. The host supplies route access during party sessions. Guests can join even if they have yet to buy that route.
 
-Earn 4 XP every 100 m, 12 XP for a near miss and 1 XP per 200 points banked. Each XP pays half a coin. Each 500 XP advances one level and grants 200 more coins. Fractional credit carries over. Rewards save immediately to localStorage under `shift-career`. A crash clears the active scoring chain. Only garage purchases spend coins. Clearing browser data removes local progress. Use one active tab per profile.
+Earn 3.5 XP every 100 m, 10 XP for a near miss and 1 XP per 200 points banked. Each XP pays half a coin. Each 500 XP advances one level and grants 200 more coins. Fractional credit carries over. Rewards save immediately to localStorage under `shift-career`. A crash clears the active scoring chain. Only garage purchases spend coins. Clearing browser data removes local progress. Use one active tab per profile.
 
 Buy Midnight Protocol in Driver for 900 coins. Press N or click the circular button after GO for 30 seconds of neon lighting and 1.5× XP and coin earnings. The ring then counts down 90 seconds. Ending a run stops its effects. The recharge deadline persists across sessions.
 
@@ -71,7 +71,7 @@ Party crashes and leaving a timed party via Esc each add one heat. At 3 heat the
 
 ## Owner verification
 
-Click **v3.0** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. Verified owners start with temporary access to every vehicle, stage 3 in every category, all lighting, maps and abilities. Under Driver choose Use standard progression to return to the earned inventory or Enable full unlocks to restore access. Earned items remain saved separately. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
+Click **v3.1** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. Verified owners start with temporary access to every vehicle, stage 3 in every category, all lighting, maps and abilities. Under Driver choose Use standard progression to return to the earned inventory or Enable full unlocks to restore access. Earned items remain saved separately. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
 
 The private README supplied separately holds the exact initial key. Keep it outside the published repository. The game embeds only the public key. PeerJS relays signatures bound to the room, peer ID, name and plate. Other clients verify them locally. This badge proves possession of a key. Local scores and purchases are editable by anyone controlling their own browser.
 
@@ -98,13 +98,27 @@ These are gameplay targets. Each car uses a simplified acceleration curve and si
 | Toyota GR Supra A90 | 382 | 155 | B58 turbo I6 · starter |
 | Chevrolet Corvette Z06 C8 | 670 | 195 | Flat-plane V8 · 3,500 coins |
 
+### Road conditions and handling
+
+Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.1 on every device in the party.
+
+| Condition | Run XP and coins | Handling |
+| --- | --- | --- |
+| Dry / Clear | 1.0× | Full tire grip and braking |
+| Damp / Overcast | 1.2× | Light mist, reduced grip and 92% braking |
+| Wet / Rain | 1.4× | Rain, wet pavement, longer slides and 78% braking |
+
+Condition bonuses apply once to distance, close passes, banked points and shared bonuses. Flow and Midnight bonuses can stack with the condition. The 200-coin level award stays fixed. The benchmark always runs a wet FDR sample.
+
+Keyboard steering ramps in exponentially. Stock lateral speed is about 35% lower than in v3.0. Sensitivity eases down further from 100 to 160 mph. Each suspension stage adds 1.8% to the lateral speed cap, improves tire response by 4.5% and recovers 11% of the surface grip deficit. Let go earlier on wet pavement to allow for sideways momentum.
+
 ### Routes
 
-Shuto Expressway places warm and cool gantries against a twilight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive uses rain, denser fog and brighter road reflections. These are fictional endless roads with sweeping curves, mild banking and closed construction exits with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The four-lane A9 costs 1,400 coins and runs through pines and turbines. Bay Bridge costs 2,000 coins and features suspension spans and a coastal rock face.
+Shuto Expressway places warm and cool gantries against a twilight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive follows the waterfront beneath steel trusses. These are fictional endless roads with sweeping curves, mild banking and closed construction exits with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The four-lane A9 costs 1,400 coins and runs through pines and turbines. Bay Bridge costs 2,000 coins and features suspension spans and a coastal rock face.
 
 ## Scoring
 
-Pass traffic above 27 m/s (about 60 mph). A clean pass with less than 0.98 m of side clearance gives 500 base points. Passing between two vehicles on opposite sides within 0.32 seconds and 1.6 m of clearance earns a 1,000-point thread bonus and adds two multiplier levels. Every four continuous seconds at 130 mph or above earns 350 base points. The first qualifying pass adds one multiplier level before scoring.
+Passing traffic above 27 m/s earns a near miss within 0.45 m of side clearance, or 0.55 m with the Surgeon. Ordinary passes and sustained speed alone give no callout or combo. Draft within 9 m of the bumper and 0.8 m of its centerline continuously for at least 1.5 seconds, then pull out and overtake within 2.5 seconds. The HUD shows at most two stunt cards and holds up to three pending cards. Crashing clears the queue.
 
 Each event refills the five-second ring. The multiplier caps at 99×. Press B to bank early, or allow the timer to expire. Ending a session banks the remaining chain. Collision with traffic costs the live chain and most of your speed, with 2.4 seconds of recovery. Previously banked points remain. Barriers scrub speed. The live board sorts everyone by banked plus unbanked points. Crashing can change your rank immediately.
 
@@ -112,9 +126,11 @@ The bottom lane bars light up for nine seconds after crossing a lane at 15 m/s o
 
 | Callout tier | Conditions and base points |
 | --- | --- |
-| Common | Clean pass 150, drafting within 14 m for 0.65s before passing 250, sustained high speed 350, near miss 500 |
-| Uncommon | Three lane changes in under 1.5s 750, braking within 0.4s of predicted impact and escaping 800, flashing and passing fast-lane traffic that moved aside 900, threading two cars 1,000 |
-| Rare | Three close passes in 2.5s 2,000, threading moving traffic 2,400, clearance within 14 cm at 160+ mph 2,800, holding 170+ mph and 10× for ten seconds 5,000 |
+| Common | Drafting 250, near miss 500 |
+| Uncommon | Three lane changes in 1.5 seconds with a nearby tight pass 750, brake within 0.4 seconds of impact and escape 800, flash and pass displaced fast-lane traffic 900, thread opposite tight passes within 0.18 seconds 1,000 |
+| Rare | Three distinct near misses in 2.5 seconds 2,000, thread moving traffic at 45 m/s or faster 2,400, pass within 10 cm at 160+ mph 2,800, hold 170+ mph and 10× for 10 seconds with a tight pass at least every 3 seconds 5,000 |
+
+Cooldowns in seconds are 4 for Thread the Needle and Late Braker, 5 for Drafting, 6 for High Beam Bully, 7 for Lane Splitter, 8 for Pixel Perfect, 10 for Triple Threat, 12 for Ghost Cut and 25 for Apex Predator. They continue through banking and crashes.
 
 ## Crew Partners and party modes
 
@@ -144,7 +160,7 @@ npm run build
 npm run preview
 ```
 
-The Node test suite covers drivetrain limits, mesh bounds, normals and disposal, seeded traffic, lane requests, crash recovery, scoring and pool capacity. The build writes a static site to dist. Production dependencies are bundled into the game. Three.js and its postprocessing stack can trigger Vite's large-chunk advisory. The npm override selects the WebAssembly distribution of Rollup for environments that block native Rollup extensions.
+The Node test suite covers steering response, grip, weather bonuses, popup limits, stunt cooldowns, drivetrain limits, mesh bounds, normals and disposal, seeded traffic, lane requests, crash recovery, scoring and pool capacity. The build writes a static site to dist. Production dependencies are bundled into the game. Three.js and its postprocessing stack can trigger Vite's large-chunk advisory. The npm override selects the WebAssembly distribution of Rollup for environments that block native Rollup extensions.
 
 Before releasing a change, test the preview in a fresh profile. Switch all eight cars, change a plate, reload, then run all five routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
 

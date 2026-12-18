@@ -68,15 +68,15 @@ test("Near miss XP survives a dropped chain and bank rewards only once", () => {
     );
   combo.reward = (x) => c.award(x);
   combo.persona = 0;
-  combo.pass(1.1, 2, 1);
+  combo.pass(0.5, 2, 1, { key: 1 }, 35);
   combo.reset();
-  assert.equal(c.xp, 12);
+  assert.equal(c.xp, 10);
   combo.persona = 1;
-  combo.pass(0.5, 2, 2);
+  combo.pass(0.36, 2, 2, { key: 2 }, 45);
   assert.equal(combo.mult, 3);
   combo.bank();
   combo.bank();
-  assert.equal(c.xp, 31.5);
+  assert.equal(c.xp, 27.5);
 });
 test("A9 traffic stays in four shared lanes", () => {
   for (let row = 0; row < 80; row++)

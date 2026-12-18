@@ -82,15 +82,17 @@ test("Opposite tight passes stack, timeout banks, crash only loses live points",
       (s) => events.push(s),
       () => {},
     );
-  c.pass(0.6, -2, 4);
-  c.pass(0.7, 2, 4.17);
+  c.pass(0.31, -2, 4, { key: 1 }, 50);
+  c.pass(0.36, 2, 4.17, { key: 2 }, 50);
   assert.match(events[1], /THREAD/);
   assert.equal(c.mult, 4);
   c.step(5.1, 0);
   assert.equal(c.total, 5000);
   assert.equal(c.mult, 1);
   c.step(4.1, 68);
-  assert.equal(c.chain, 700);
+  assert.equal(c.chain, 0);
+  c.pass(0.25, 2, 14, { key: 3 }, 55);
+  assert.equal(c.chain, 1000);
   c.reset();
   assert.equal(c.total, 5000);
   assert.equal(c.chain, 0);

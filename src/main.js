@@ -1,3 +1,5 @@
+import { conditions } from "./Conditions.js";
+import { curve } from "./world/Curve.js";
 import { configure, benchmark, preset } from "./ui/Settings.js";
 import { mountSocial, stacked } from "./network/Session.js";
 import * as T from "three";
@@ -121,6 +123,13 @@ const graphics = configure(renderer.getContext(), () => {
 $("crewBadge").onclick = () => {
   $("partnersPanel").open = true;
   $("lobby").showModal();
+};
+$("partyCondition").innerHTML = $("condition").innerHTML;
+$("condition").onchange = () => {
+  $("partyCondition").value = $("condition").value;
+};
+$("partyCondition").onchange = () => {
+  $("condition").value = $("partyCondition").value;
 };
 $("partyDuration").innerHTML = $("duration").innerHTML;
 $("duration").onchange = () => ($("partyDuration").value = $("duration").value);
@@ -263,6 +272,7 @@ function garage() {
 function settings() {
   return {
     team: party.peer ? +$("team").value : 0,
+    condition: $("condition").value,
     route: +$("route").value,
     density: +$("density").value,
     duration: +$("duration").value,
@@ -281,6 +291,8 @@ function start(data) {
   $("text").blur();
   $("access").close();
   session = data;
+  hud.clearEvents();
+  $("condition").value = $("partyCondition").value = session.condition;
   party.team = !!data.team;
   party.run = data.start;
   $("graphics").close();
@@ -296,13 +308,14 @@ function start(data) {
   headlights.visible = traffic.group.visible = true;
   controls.enabled = false;
   scene.environmentIntensity = 0.28;
-  world = new HighwayGenerator(scene, data.route, graphics);
+  world = new HighwayGenerator(scene, data.route, graphics, data.condition);
   traffic.range = world.range;
   traffic.reset(data.seed, data.density, data.route === 3);
   player = new VehiclePhysics(hud.spec, {
     stages: career.levels(hud.i),
     nitro: career.access.nitro,
     persona: career.persona,
+    condition: data.condition,
     four: data.route === 3,
   });
   combo = new ComboSystem(
@@ -319,7 +332,8 @@ function start(data) {
       party.bonus({ run: party.run, points: Math.ceil(points * 0.1) });
   };
   combo.persona = career.persona;
-  combo.reward = (value) => career.award(value);
+  combo.reward = (value) =>
+    career.award(value * conditions[data.condition].payout);
   audio.start(hud.i);
   if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
   resize();
@@ -340,7 +354,10 @@ function finish(timed = false) {
 }
 function updatePayout() {
   $("payout").textContent =
-    "+" +
+    conditions[session.condition].label +
+    " · " +
+    conditions[session.condition].payout.toFixed(1) +
+    "× · +" +
     Math.floor(career.xp - initialXP) +
     " XP   /   +" +
     Math.floor(career.coins - initialCoins) +
@@ -363,6 +380,8 @@ function sync() {
     : "Start solo　 ↗";
   for (const k of [
     "drive",
+    "condition",
+    "partyCondition",
     "density",
     "route",
     "duration",
@@ -387,9 +406,10 @@ function handle(type, v) {
       hud.show(v, true);
       break;
     case "settings":
-      for (const k of ["density", "route", "duration", "team"])
+      for (const k of ["condition", "density", "route", "duration", "team"])
         $(k).value = v[k];
       $("partyDuration").value = v.duration;
+      $("partyCondition").value = v.condition;
       break;
     case "chat":
       social.line(v);
@@ -403,7 +423,7 @@ function handle(type, v) {
         v.points > 0
       ) {
         combo.total += v.points;
-        career.award(v.points / 200);
+        combo.reward(v.points / 200);
         if (mode === "results") updatePayout();
         hud.show("TEAM BANK +" + v.points, "", "uncommon");
       }
@@ -614,7 +634,8 @@ function drive(dt) {
   );
   world.night(active, dt);
   traffic.dark = world.dark;
-  sun.intensity = 2.1 - world.dark * 1.75;
+  sun.intensity =
+    conditions[session.condition].sunlight * (1 - world.dark * 0.83);
   hemi.intensity = 0.53 - world.dark * 0.37;
   scene.environmentIntensity = 0.38 - world.dark * 0.29;
   const time = Math.max(0, t);
@@ -637,6 +658,7 @@ function drive(dt) {
         if (party.peer) recordPenalty();
         combo.reset();
         combo.flash = null;
+        hud.clearEvents();
         hud.show("CRASH • CHAIN LOST");
         feed("crashed");
       },
@@ -648,13 +670,13 @@ function drive(dt) {
   } while (step > 1e-6);
   if (p.d - paidMeters >= 100) {
     const blocks = Math.floor((p.d - paidMeters) / 100);
-    career.award(blocks * 4 * combo.flow);
+    combo.reward(blocks * 3.5 * combo.flow);
     paidMeters += blocks * 100;
   }
   world.update(p.d, time, traffic.cars, p.x, fireTime > 0);
   audio.update(p, keys.KeyW || keys.ArrowUp);
   const u = car.userData;
-  const bank = 0.034 * Math.sin(p.d / 110);
+  const { bank } = curve(p.d, 0, p.x);
   shadow.position.y = 0.019 + p.x * bank;
   shadow.rotation.y = -bank;
   car.position.y = p.x * bank;
@@ -726,7 +748,7 @@ $("test").onclick = () => {
   mode = "benchmark";
   controls.enabled = false;
   showroom.visible = false;
-  world = new HighwayGenerator(scene, 2, preset("balanced"));
+  world = new HighwayGenerator(scene, 2, preset("balanced"), "wet");
   traffic.range = world.range;
   traffic.dark = 0;
   traffic.reset(8842, 1);

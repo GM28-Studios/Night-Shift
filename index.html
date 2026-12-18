@@ -34,16 +34,23 @@
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
-        <button id="version">v3.0</button>
+        <button id="version">v3.1</button>
         <div id="cars"></div>
         <div class="setup">
           <label
             >Route<select id="route">
               <option>Shuto · Tokyo Twilight</option>
               <option>I-110 · LA Sunset</option>
-              <option>FDR · NYC Rain</option>
+              <option>FDR · New York</option>
               <option>A9 · Black Forest</option>
               <option>Bay Bridge · Pacific</option>
+            </select></label
+          >
+          <label
+            >Road condition<select id="condition">
+              <option value="dry">Dry / Clear · 1.0×</option>
+              <option value="damp">Damp / Overcast · 1.2×</option>
+              <option value="wet">Wet / Rain · 1.4×</option>
             </select></label
           >
           <label
@@ -114,7 +121,7 @@
         /></label>
         <label><input type="checkbox" id="bloom" />Bloom</label>
         <label
-          >Weather & reflections<select id="weather">
+          >Weather effects & reflections<select id="weather">
             <option value="full">Full</option>
             <option value="minimal">Minimal</option>
             <option value="off">Off</option>
@@ -179,6 +186,7 @@
           <option value="0">Free-for-all</option>
           <option value="1">Team Co-Op</option>
         </select></label
+      ><label>Road condition<select id="partyCondition"></select></label
       ><label>Session<select id="partyDuration"></select></label>
       <div id="connect">
         <button id="create" class="primary">Create party</button>

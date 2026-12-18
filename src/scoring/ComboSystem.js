@@ -1,3 +1,14 @@
+const cooldowns = new Map([
+  ["THREAD THE NEEDLE ×2", 4],
+  ["LANE SPLITTER", 7],
+  ["GHOST CUT", 12],
+  ["PIXEL PERFECT", 8],
+  ["TRIPLE THREAT", 10],
+  ["APEX PREDATOR", 25],
+  ["DRAFTING", 5],
+  ["LATE BRAKER", 4],
+  ["HIGH BEAM BULLY", 6],
+]);
 export class ComboSystem {
   constructor(show, feed, lanes = 5) {
     this.show = show;
@@ -5,10 +16,14 @@ export class ComboSystem {
     this.total = 0;
     this.clock = 0;
     this.lanes = lanes;
+    this.readyAt = new Map();
     this.reset();
   }
   reset() {
-    this.chain = this.fast = this.time = this.apex = 0;
+    this.chain = this.time = this.apex = 0;
+    this.lastClose = -Infinity;
+    this.splitUntil = -Infinity;
+    this.flash = null;
     this.mult = this.flow = 1;
     this.history = [];
     this.misses = [];
@@ -17,6 +32,9 @@ export class ComboSystem {
     this.targets = new Map();
   }
   award(label, points, boost = 1, tier = boost === 2 ? "uncommon" : "common") {
+    if (this.clock < (this.readyAt.get(label) ?? 0)) return false;
+    if (cooldowns.has(label))
+      this.readyAt.set(label, this.clock + cooldowns.get(label));
     if (this.persona === 1) boost++;
     const old = this.mult;
     this.mult = Math.min(99, this.mult + boost);
@@ -28,6 +46,7 @@ export class ComboSystem {
     this.show(label + " +" + gain.toLocaleString(), tier);
     if (old < 15 && this.mult >= 15)
       this.feed("is on fire at " + this.mult + "×");
+    return true;
   }
   coverage(x, v) {
     const now = this.clock;
@@ -39,8 +58,9 @@ export class ComboSystem {
       this.seen[lane] = now;
       while (this.history.length && now - this.history[0].time >= 1.5)
         this.history.shift();
-      if (this.history.some((a) => Math.abs(a.lane - lane) >= 3)) {
-        this.award("LANE SPLITTER", 750, 2);
+      if (v >= 32 && this.history.some((a) => Math.abs(a.lane - lane) >= 3)) {
+        this.splitUntil = now + 0.45;
+        if (now - this.lastClose <= 0.6) this.award("LANE SPLITTER", 750, 2);
         this.history = [];
       }
       this.history.push({ lane, time: now });
@@ -53,14 +73,31 @@ export class ComboSystem {
   }
   observe(c, p, brake, dt, t) {
     const clearance = c.d - p.d - (p.spec.length + c.l) / 2;
-    if (clearance > 25 || clearance < -15 || p.immune) return;
+    if (clearance > 25 || clearance < -15 || p.immune) {
+      this.targets.delete(c.key);
+      return;
+    }
     const state = this.targets.get(c.key) || { draft: 0 };
     this.targets.set(c.key, state);
     state.until = t + 3;
     const dx = Math.abs(c.x - p.x);
-    if (dx < 1 && clearance > 0 && clearance < 14 && p.v >= 23)
+    // Require uninterrupted bumper proximity followed by a deliberate lateral exit.
+    if (dx < 0.8 && clearance > 0.25 && clearance <= 9 && p.v >= 22) {
       state.draft += dt;
-    else if (state.draft < 0.65) state.draft = 0;
+      state.lastAligned = t;
+      state.exitX = p.x;
+    } else {
+      if (
+        state.draft >= 1.5 - 1e-8 &&
+        t - state.lastAligned < 0.12 &&
+        dx >= 0.8 &&
+        clearance > 0
+      ) {
+        state.pullout = t;
+        state.origin = state.exitX;
+      }
+      state.draft = 0;
+    }
     if (
       brake &&
       p.v > 23 &&
@@ -80,43 +117,53 @@ export class ComboSystem {
     }
   }
   pass(gap, side, t, c = {}, v = 0) {
-    if (gap < -0.07) return;
+    if (gap < 0 || v <= 27) return;
     const state = this.targets.get(c.key);
-    if (state?.draft >= 0.65) this.award("DRAFTING", 250);
+    if (
+      state &&
+      t - state.pullout <= 2.5 &&
+      Math.abs(c.x - side - state.origin) >= 1.25 &&
+      gap < 2.4
+    )
+      this.award("DRAFTING", 250);
+    this.targets.delete(c.key);
     if (
       this.flash?.key === c.key &&
       c.key !== undefined &&
-      t - this.flash.time < 8 &&
+      gap < 2.45 &&
+      t - this.flash.time >= 0.8 &&
+      t - this.flash.time < 6 &&
       c.x > this.flash.x + 2
     )
       this.award("HIGH BEAM BULLY", 900, 2);
-    if (gap > 1.6) {
-      if (gap < 3.8) this.award("CLEAN PASS", 150);
-      return;
-    }
-    const tight = gap < (this.persona === 0 ? 1.26 : 0.98);
-    if (this.last && t - this.last.t < 0.32 && side * this.last.side < 0) {
-      this.award("THREAD THE NEEDLE ×2", 1000, 2);
-      if (c.moving || this.last.moving)
+    if (gap > (this.persona === 0 ? 0.55 : 0.45)) return;
+    this.lastClose = this.clock;
+    if (this.clock <= this.splitUntil) this.award("LANE SPLITTER", 750, 2);
+    const pair =
+      this.last &&
+      this.last.key !== c.key &&
+      t >= this.last.t &&
+      t - this.last.t <= 0.18 &&
+      side * this.last.side < 0;
+    if (pair && this.award("THREAD THE NEEDLE ×2", 1000, 2)) {
+      if (v >= 45 && (c.moving || this.last.moving))
         this.award("GHOST CUT", 2400, 3, "rare");
       this.last = null;
     } else {
-      this.last = { side, t, moving: c.moving };
-      if (tight) {
-        this.reward?.(12 * this.flow);
-        this.award("NEAR MISS", 500);
-      } else this.award("CLEAN PASS", 150);
+      this.last = { key: c.key, side, t, moving: c.moving };
+      this.reward?.(10 * this.flow);
+      this.award("NEAR MISS", 500);
     }
-    if (tight) {
-      this.misses = this.misses.filter((n) => t - n <= 2.5);
-      this.misses.push(t);
-      if (this.misses.length >= 3) {
-        this.award("TRIPLE THREAT", 2000, 3, "rare");
-        this.misses = [];
-      }
-      if (gap <= 0.14 && v >= 160 * 0.44704)
-        this.award("PIXEL PERFECT", 2800, 3, "rare");
+    this.misses = this.misses.filter(
+      (entry) => t - entry.t <= 2.5 && entry.key !== c.key,
+    );
+    this.misses.push({ key: c.key, t });
+    if (this.misses.length >= 3) {
+      this.award("TRIPLE THREAT", 2000, 3, "rare");
+      this.misses = [];
     }
+    if (gap <= 0.1 && v >= 160 * 0.44704)
+      this.award("PIXEL PERFECT", 2800, 3, "rare");
   }
   bank() {
     if (this.chain) {
@@ -133,12 +180,10 @@ export class ComboSystem {
   step(dt, v, x) {
     this.clock += dt;
     if (x !== undefined) this.coverage(x, v);
-    this.fast = v >= 130 * 0.44704 ? this.fast + dt : 0;
-    if (this.fast >= 4) {
-      this.fast = 0;
-      this.award("HIGH SPEED CRUISING", 350);
-    }
-    this.apex = v >= 170 * 0.44704 && this.mult >= 10 ? this.apex + dt : 0;
+    this.apex =
+      v >= 170 * 0.44704 && this.mult >= 10 && this.clock - this.lastClose <= 3
+        ? this.apex + dt
+        : 0;
     if (this.apex >= 10) {
       this.award("APEX PREDATOR", 5000, 3, "rare");
       this.apex = 0;

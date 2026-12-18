@@ -239,7 +239,7 @@ export class HUD {
             "small",
             [
               "+3% speed · +4.5% acceleration",
-              "+7% grip · faster lane changes",
+              "+4.5% response · better wet grip",
               "45 ms faster shifts · steadier at speed",
             ][k],
             panel,
@@ -394,10 +394,41 @@ export class HUD {
       }
     }
   }
+  clearEvents() {
+    for (const node of $("events").children) clearTimeout(node.dismiss);
+    this.pending = [];
+    $("events").replaceChildren();
+  }
   show(text, feed = false, tier = "") {
-    const o = el("div", text, $(feed ? "feed" : "events"));
-    o.className = tier;
-    setTimeout(() => o.remove(), feed ? 3600 : 1450);
+    if (feed) {
+      const line = el("div", text, $("feed"));
+      setTimeout(() => line.remove(), 3600);
+      return;
+    }
+    this.pending ??= [];
+    const previous = this.pending.at(-1);
+    if (previous && previous.text === text) previous.count++;
+    else this.pending.push({ text, tier, count: 1 });
+    if (this.pending.length > 3) {
+      const index = this.pending.findIndex((item) => item.tier === "common");
+      this.pending.splice(Math.max(0, index), 1);
+    }
+    this.displayNext();
+  }
+  displayNext() {
+    const panel = $("events");
+    if (!this.pending.length || panel.childElementCount >= 2) return;
+    const item = this.pending.shift();
+    const node = el(
+      "div",
+      item.text + (item.count > 1 ? " ×" + item.count : ""),
+      panel,
+    );
+    node.className = item.tier;
+    node.dismiss = setTimeout(() => {
+      node.remove();
+      this.displayNext();
+    }, 1450);
   }
   board(people, team) {
     const list = rank(people),
