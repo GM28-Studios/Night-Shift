@@ -1,12 +1,20 @@
 import { rank, stacked } from "../network/Session.js";
 import { roster } from "../physics/VehiclePhysics.js";
-import { Career, prices, lights, stages, catalog } from "../Career.js";
+import {
+  Career,
+  prices,
+  lights,
+  stages,
+  catalog,
+  GARAGE_SAVE_KEY,
+} from "../Career.js";
 let store;
 try {
   store = window.localStorage;
 } catch {}
 export const career = new Career(store);
 export const $ = (id) => document.getElementById(id);
+const stockName = () => "Driver" + Math.floor(Math.random() * 999);
 const el = (tag, text, parent) => {
   const o = document.createElement(tag);
   o.textContent = text;
@@ -84,7 +92,7 @@ export class HUD {
     this.change = change;
     let data;
     try {
-      data = JSON.parse(localStorage.getItem("nightshift-v1"));
+      data = JSON.parse(localStorage.getItem(GARAGE_SAVE_KEY));
     } catch {}
     this.builds = roster.map((s, i) => ({
       ...defaults(s),
@@ -92,7 +100,7 @@ export class HUD {
     }));
     this.plate = data?.plate ?? data?.builds?.[data.i]?.plate ?? "SHIFT";
     for (const build of this.builds) build.plate = this.plate;
-    $("nick").value = data?.nick || "Driver" + Math.floor(Math.random() * 999);
+    $("nick").value = data?.nick || stockName();
     $("nick").oninput = () => {
       this.save();
       this.refresh();
@@ -117,6 +125,16 @@ export class HUD {
     $("route").onchange = () => this.panel();
     this.select(career.access["car" + data?.i] ? data.i : 0);
   }
+  resetStock() {
+    career.resetStock();
+    this.builds = roster.map(defaults);
+    this.plate = this.builds[0].plate;
+    $("nick").value = stockName();
+    if (!$("route").disabled) $("route").value = "0";
+    this.select(0);
+    this.onStockReset?.();
+    this.show("Stock save restored", true);
+  }
   get spec() {
     return roster[this.i];
   }
@@ -126,7 +144,7 @@ export class HUD {
   save() {
     try {
       localStorage.setItem(
-        "nightshift-v1",
+        GARAGE_SAVE_KEY,
         JSON.stringify({
           i: this.i,
           plate: this.plate,
@@ -284,6 +302,8 @@ export class HUD {
           c.full ? "Use standard progression" : "Enable full unlocks",
           () => {
             c.full = !c.full;
+            c.standardProgression = !c.full;
+            c.save();
           },
         );
         button("Grant 10,000 test coins", () => {
@@ -294,6 +314,27 @@ export class HUD {
           c.ready = c.end = 0;
           c.save();
         });
+        const resetLabel = "Reset Save / Back to Stock";
+        const reset = el("button", resetLabel, panel);
+        reset.className = "purchase";
+        reset.type = "button";
+        let armedUntil = 0,
+          cancel;
+        reset.onclick = (event) => {
+          if (event.detail > 1) return;
+          clearTimeout(cancel);
+          if (performance.now() < armedUntil) {
+            reset.disabled = true;
+            this.resetStock();
+            return;
+          }
+          armedUntil = performance.now() + 8000;
+          reset.textContent = "Click again to confirm reset";
+          cancel = setTimeout(() => {
+            armedUntil = 0;
+            reset.textContent = resetLabel;
+          }, 8000);
+        };
       }
     }
     if (this.tab === "Paint") {

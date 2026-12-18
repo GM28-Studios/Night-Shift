@@ -15,6 +15,20 @@ const allItems = Object.fromEntries(
     .filter((k) => k !== "clear")
     .map((k) => [k, true]),
 );
+export const GARAGE_SAVE_KEY = "nightshift-v1";
+const stockCareer = () => ({
+  coins: 0,
+  xp: 0,
+  level: 1,
+  heat: 0,
+  persona: 0,
+  crew: null,
+  owned: { car0: true, car1: true, car6: true, light0: true },
+  upgrades: {},
+  ready: 0,
+  end: 0,
+  standardProgression: false,
+});
 export class Career {
   constructor(storage) {
     this.storage = storage;
@@ -23,23 +37,23 @@ export class Career {
     try {
       saved = JSON.parse(storage?.getItem("shift-career"));
     } catch {}
-    Object.assign(
-      this,
-      {
-        coins: 0,
-        xp: 0,
-        level: 1,
-        heat: 0,
-        persona: 0,
-        owned: { car0: true, light0: true },
-        upgrades: {},
-        ready: 0,
-        end: 0,
-      },
-      saved,
-    );
+    const initial = stockCareer();
+    for (const key of Object.keys(initial))
+      this[key] = saved?.[key] ?? initial[key];
     Object.assign(this.owned, { car0: true, car1: true, car6: true });
     Object.defineProperty(this, "full", { value: false, writable: true });
+  }
+  resetStock() {
+    Object.assign(this, stockCareer(), {
+      full: false,
+      standardProgression: true,
+    });
+    try {
+      this.storage?.removeItem(GARAGE_SAVE_KEY);
+    } catch {
+      this.unsaved = true;
+    }
+    this.save();
   }
   get access() {
     return this.full ? allItems : this.owned;

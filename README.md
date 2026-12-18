@@ -71,6 +71,8 @@ Party crashes and leaving a timed party via Esc each add one heat. At 3 heat the
 
 ## Owner verification
 
+In **Driver → Owner Panel**, choose **Reset Save / Back to Stock** and click again within eight seconds to confirm. This clears career progress, custom builds, profile name and crew, then opens the stock BMW with only the three starter cars available. The owner credential and graphics preferences stay saved. Standard progression stays active across reloads until you choose **Enable full unlocks**.
+
 Click **v3.1** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. Verified owners start with temporary access to every vehicle, stage 3 in every category, all lighting, maps and abilities. Under Driver choose Use standard progression to return to the earned inventory or Enable full unlocks to restore access. Earned items remain saved separately. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
 
 The private README supplied separately holds the exact initial key. Keep it outside the published repository. The game embeds only the public key. PeerJS relays signatures bound to the room, peer ID, name and plate. Other clients verify them locally. This badge proves possession of a key. Local scores and purchases are editable by anyone controlling their own browser.

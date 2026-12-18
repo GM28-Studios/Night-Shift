@@ -115,6 +115,10 @@ let car,
   transition = 0;
 const hud = new HUD(() => (dirty = true));
 const social = mountSocial(party, hud, career);
+hud.onStockReset = () => {
+  social.refreshCrew();
+  telemetry();
+};
 const graphics = configure(renderer.getContext(), () => {
   resolution = graphics.scale;
   resize();
@@ -146,7 +150,7 @@ let clicks = 0,
 async function unlock(secret) {
   if (await authenticate(secret)) {
     hud.owner = true;
-    career.full = true;
+    career.full = !career.standardProgression;
     dirty = true;
     hud.tab = "Driver";
     hud.panel();

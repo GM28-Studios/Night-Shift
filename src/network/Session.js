@@ -29,6 +29,10 @@ export function mountSocial(party, hud, career) {
   function adopt(group) {
     career.crew = group;
     career.save();
+    refreshCrew();
+  }
+  function refreshCrew() {
+    const group = crewProfile(career.crew);
     hud.refresh();
     get("tag").value = group?.tag || "";
     get("crewName").value = group?.name || "";
@@ -38,7 +42,7 @@ export function mountSocial(party, hud, career) {
       : "Independent driver";
     get("currentCrew").style.color = group?.color || "";
   }
-  adopt(crewProfile(career.crew));
+  refreshCrew();
   form.onsubmit = (e) => {
     e.preventDefault();
     const group = crewProfile({
@@ -62,6 +66,7 @@ export function mountSocial(party, hud, career) {
   };
   let previous = "";
   return {
+    refreshCrew,
     update(racing) {
       const target = get(racing ? "runChat" : "roomChat");
       if (chat.parentNode !== target) {
