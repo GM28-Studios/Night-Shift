@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Dark Navy Background -->
+  <rect width="64" height="64" rx="14" fill="#0B111E"/>
+  
+  <!-- Neon Purple Underglow -->
+  <circle cx="32" cy="36" r="20" fill="#A855F7" opacity="0.35"/>
+  
+  <!-- Three Slanted Cyan/Teal Slipstream Bars -->
+  <polygon points="18,46 25,18 31,18 24,46" fill="#5EEAD4"/>
+  <polygon points="28,46 35,18 41,18 34,46" fill="#2DD4BF"/>
+  <polygon points="38,46 45,18 51,18 44,46" fill="#A855F7"/>
+</svg>
