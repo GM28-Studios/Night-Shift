@@ -213,19 +213,20 @@ export class VehiclePhysics {
     const traction =
       this.surface.grip + (1 - this.surface.grip) * suspension * 0.11;
     const inputRate = steer
-      ? (t.persona === 0 ? 7 : 8.5) * (1 + 0.035 * suspension)
-      : 22;
+      ? (t.persona === 0 ? 26 : 30) * (1 + 0.035 * suspension)
+      : 32;
     this.steering += (steer - this.steering) * -Math.expm1(-inputRate * dt);
     const slide = k.Space ? 0.36 : 1;
-    const lock = 6.9225 * (1 + 0.018 * suspension) * (1 - 0.18 * highSpeed);
+    const lock = 8.653125 * (1 + 0.018 * suspension) * (1 - 0.08 * highSpeed);
     const target =
       this.steering *
-      Math.min(0.4 * this.v, lock) *
+      Math.min(0.5 * this.v, lock) *
       Math.sqrt(s.grip * slide) *
       (1 - (1 - traction) * 0.32 * Math.abs(this.steering));
     const settling = steer ? 1 : 1 + (aero * 0.12 * this.v) / max;
+    // Steering input recenters quickly even when the tires still carry lateral speed.
     const rate =
-      12 *
+      (steer ? 48 : 28) *
       s.grip *
       (1 + suspension * 0.045) *
       slide *

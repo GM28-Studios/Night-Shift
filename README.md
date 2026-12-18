@@ -110,7 +110,7 @@ Pick **Road condition** beside Route on any of the five highways. The host can a
 
 Condition bonuses apply once to distance, close passes, banked points and shared bonuses. Flow and Midnight bonuses can stack with the condition. The 200-coin level award stays fixed. The benchmark always runs a wet FDR sample.
 
-Keyboard steering ramps in exponentially. Stock lateral speed is about 35% lower than in v3.0. Sensitivity eases down further from 100 to 160 mph. Each suspension stage adds 1.8% to the lateral speed cap, improves tire response by 4.5% and recovers 11% of the surface grip deficit. Let go earlier on wet pavement to allow for sideways momentum.
+Keyboard steering ramps in exponentially. Stock lateral speed is 25% higher than in the initial v3.1 tune. Sensitivity eases down from 100 to 160 mph and caps at an 8% reduction. The stock BMW reaches 95% of its dry full-lock lateral speed in about 0.13–0.15 seconds, depending on driver persona. Each suspension stage adds 1.8% to the lateral speed cap, improves tire response by 4.5% and recovers 11% of the surface grip deficit. Let go earlier on wet pavement to allow for sideways momentum.
 
 ### Routes
 

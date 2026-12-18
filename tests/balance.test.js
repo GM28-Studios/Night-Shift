@@ -18,11 +18,13 @@ function measure(condition, speed, stage = 0, frames = 81) {
   for (let j = 0; j < 90; j++) p.step(1 / 90, {});
   return { lock, travel: p.x, drift: p.x - start };
 }
-test("Short taps ramp smoothly and full lock is reduced by 35% before high speed scaling", () => {
-  const old = 10.65 * Math.sqrt(roster[0].grip);
-  assert.ok(Math.abs(measure("dry", 40).lock / old - 0.65) < 0.005);
-  assert.ok(measure("dry", 70).lock < measure("dry", 40).lock * 0.85);
-  assert.ok(measure("dry", 70, 0, 7).travel < 0.3);
+test("Full lock gains 25% and retains high-speed authority", () => {
+  const old = 6.9225 * Math.sqrt(roster[0].grip);
+  assert.ok(Math.abs(measure("dry", 40).lock / old - 1.25) < 0.005);
+  const ratio = measure("dry", 70).lock / measure("dry", 40).lock;
+  assert.ok(ratio > 0.92 && ratio < 0.94);
+  assert.ok(measure("dry", 70, 0, 1).travel < 0.12);
+  assert.ok(measure("dry", 70, 0, 7).travel < 0.75);
   for (const car of roster) {
     const p = new VehiclePhysics(car, { condition: "wet" });
     p.x = 2.75;
@@ -30,6 +32,38 @@ test("Short taps ramp smoothly and full lock is reduced by 35% before high speed
       p.step(1 / 90, { KeyW: true });
       assert.equal(curve(p.d, 0, p.x).x, 2.75);
     }
+  }
+});
+test("Dry steering reaches 95% in 120–150 ms and centers quickly, while wet tires keep sliding", () => {
+  for (const persona of [0, 1]) {
+    const measurements = {};
+    for (const condition of ["dry", "wet"]) {
+      const car = new VehiclePhysics(roster[0], { condition, persona });
+      const speeds = [];
+      const step = (keys) => {
+        car.v = 70;
+        car.step(1 / 240, keys);
+      };
+      for (let frame = 0; frame < 168; frame++) {
+        step({ ArrowRight: true });
+        speeds.push(car.vx);
+      }
+      const fullLock = car.vx;
+      const rise =
+        (speeds.findIndex((speed) => speed >= fullLock * 0.95) + 1) / 240;
+      const releaseX = car.x;
+      for (let frame = 0; frame < 36; frame++) step({});
+      assert.ok(car.steering < 0.01);
+      measurements[condition] = {
+        rise,
+        drift: car.x - releaseX,
+        remaining: car.vx / fullLock,
+      };
+    }
+    const { dry, wet } = measurements;
+    assert.ok(dry.rise >= 0.12 && dry.rise <= 0.15);
+    assert.ok(dry.remaining < 0.07);
+    assert.ok(wet.remaining > 0.2 && wet.drift > dry.drift * 1.25);
   }
 });
 test("Grip, braking and release inertia follow the surface and stage upgrades", () => {
