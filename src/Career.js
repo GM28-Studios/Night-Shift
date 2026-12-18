@@ -1,9 +1,20 @@
-export const prices = [0, 1500, 3200, 2800, 1800, 2100, 1250, 3500];
+export const prices = [0, 0, 3200, 2800, 1800, 2100, 0, 3500];
 export const stages = [300, 700, 1400];
 export const lights = ["#bceaff", "#50ceff", "#ffcb36", "#ff1840", "#ad55ff"];
-export const catalog = { night: 900, map3: 1400, map4: 2000, clear: 400 };
+export const catalog = {
+  nitro: 100,
+  night: 900,
+  map3: 1400,
+  map4: 2000,
+  clear: 400,
+};
 prices.forEach((price, i) => (catalog["car" + i] = price));
 lights.forEach((_, i) => (catalog["light" + i] = i * 100));
+const allItems = Object.fromEntries(
+  Object.keys(catalog)
+    .filter((k) => k !== "clear")
+    .map((k) => [k, true]),
+);
 export class Career {
   constructor(storage) {
     this.storage = storage;
@@ -27,6 +38,14 @@ export class Career {
       },
       saved,
     );
+    Object.assign(this.owned, { car0: true, car1: true, car6: true });
+    Object.defineProperty(this, "full", { value: false, writable: true });
+  }
+  get access() {
+    return this.full ? allItems : this.owned;
+  }
+  levels(i) {
+    return this.full ? [3, 3, 3] : this.upgrades[i] || [0, 0, 0];
   }
   save() {
     try {
@@ -73,7 +92,7 @@ export class Career {
     this.save();
   }
   activate(now = Date.now()) {
-    if (!this.owned.night || now < this.ready) return false;
+    if (!this.access.night || now < this.ready) return false;
     this.end = now + 30000;
     this.ready = this.end + 90000;
     this.save();

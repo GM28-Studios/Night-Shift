@@ -1,3 +1,4 @@
+import { curve, curveMaterial } from "./Curve.js";
 import * as T from "three";
 import {
   box,
@@ -80,7 +81,16 @@ export function studio(scene) {
   return p;
 }
 export class HighwayGenerator {
-  constructor(scene, id) {
+  constructor(scene, id, graphics = {}) {
+    this.phase = { value: 0 };
+    this.range =
+      graphics.preset === "performance"
+        ? 180
+        : graphics.preset === "quality"
+          ? 520
+          : 385;
+    const dry = graphics.weather === "off",
+      minimal = graphics.weather === "minimal";
     const g = (this.group = new T.Group());
     scene.add(g);
     this.id = id;
@@ -97,6 +107,8 @@ export class HighwayGenerator {
     );
     this.scene = scene;
     this.base = scene.background.clone();
+    if (this.range === 180) scene.fog.density = 0.014;
+    else if (this.range === 520) scene.fog.density *= 0.7;
     this.dark = 0;
     this.midnight = new T.Color(0x060929);
     const sky = texture(8, 512, (c) => {
@@ -142,9 +154,16 @@ export class HighwayGenerator {
         roughnessMap: asphalt,
       },
     );
+    if (dry) {
+      road.metalness = 0;
+      road.roughnessMap = null;
+      road.roughness = 1;
+      road.envMapIntensity = 0;
+    }
+    curveMaterial(road, this.phase);
     mesh(
       g,
-      new T.PlaneGeometry(sunset ? 26 : id === 3 ? 16 : 21, 600),
+      new T.PlaneGeometry(sunset ? 26 : id === 3 ? 16 : 21, 600, 1, 150),
       road,
       0,
       0,
@@ -175,7 +194,17 @@ export class HighwayGenerator {
 
       this.tower = tower;
     }
-    const b = (...args) => box(block, ...args);
+    const b = (m, w, h, d, x, y, z, ...rest) =>
+      d > 12
+        ? mesh(
+            block,
+            new T.BoxGeometry(w, h, d, 1, 1, Math.ceil(d / 5)),
+            m,
+            x,
+            y,
+            z,
+          )
+        : box(block, m, w, h, d, x, y, z, ...rest);
     for (let j = 0; j < 14; j++)
       for (let k = 0; k < (id === 3 ? 3 : 4); k++)
         b(
@@ -344,14 +373,15 @@ export class HighwayGenerator {
         b(steel, 0.49, 10, 0.63, -10.7, 4, z);
         beam(rail, -10.6, 4, z, -10.6, 9, z - 10, 0.29);
         b(light, 0.22, 0.15, 2, -10.3, 4, z);
-        mesh(
-          block,
-          new T.CircleGeometry(1, 14),
-          puddle,
-          random(j) * 16 - 8,
-          0.016,
-          z,
-        ).rotation.x = -Math.PI / 2;
+        if (!dry)
+          mesh(
+            block,
+            new T.CircleGeometry(1, 14),
+            puddle,
+            random(j) * 16 - 8,
+            0.016,
+            z,
+          ).rotation.x = -Math.PI / 2;
       }
     } else if (id === 3) {
       for (const q of [-1, 1]) {
@@ -424,8 +454,66 @@ export class HighwayGenerator {
       if (rain) b(steel, 24, 1, 140, center, 1, -70);
     }
     batch(block);
+    for (const o of block.children) {
+      curveMaterial(o.material, this.phase);
+      o.frustumCulled = false;
+    }
+    const exit = (this.exit = new T.Group());
+    g.add(exit);
+    const amber = led(0xff7800, 2),
+      red = led(0xff2512),
+      cement = mat(0x9799a4),
+      edge = id === 3 ? 8 : sunset ? 12 : 10;
+    for (let j = 0; j < 18; j++) {
+      const x = edge + 3 + j * 0.9,
+        z = -j * 4;
+      box(exit, steel, 7, 0.32, 4.3, x, -0.15, z).rotation.y = -0.22;
+      box(exit, cement, 0.42, 0.95, 4.3, x + 3, 0.4, z).rotation.y = -0.22;
+      if (j < 6) {
+        box(exit, cement, 0.74, 0.4, 3.8, edge + 0.6, 0.19, z);
+        box(exit, cement, 0.44, 0.88, 3.8, edge + 0.6, 0.51, z);
+        box(exit, j % 2 ? amber : red, 0.17, 0.81, 2.2, edge + 0.32, 0.65, z);
+      }
+    }
+    for (let j = 0; j < 5; j++) {
+      const x = edge + 0.8 + j * 1.15;
+      mesh(
+        exit,
+        new T.CylinderGeometry(0.54, 0.48, 1.15, 12),
+        j % 2 ? red : amber,
+        x,
+        0.58,
+        -4,
+      );
+      box(exit, cement, 1.12, 1.32, 0.16, x, 1.94, -4);
+      for (const q of [-1, 1])
+        box(
+          exit,
+          amber,
+          0.79,
+          0.19,
+          0.09,
+          x,
+          1.94 + q * 0.224,
+          -3.86,
+        ).rotation.z = q * 0.67;
+    }
+    box(exit, steel, 0.24, 6, 0.24, edge + 5, 3, -6);
+    box(
+      exit,
+      label("EXIT CLOSED", "#19150b", "#ffb32a"),
+      7,
+      1.48,
+      0.23,
+      edge + 1.65,
+      5.45,
+      -6,
+    );
+    batch(exit);
+    for (const part of exit.children) curveMaterial(part.material, this.phase);
     this.chunks = [
       block,
+      block.clone(),
       block.clone(),
       block.clone(),
       block.clone(),
@@ -433,46 +521,51 @@ export class HighwayGenerator {
     ];
     g.add(...this.chunks);
     // Broken specular streaks supplement the local point lights at grazing angles.
-    const streak = texture(64, 256, (c) => {
-      for (let y = 0; y < 256; y++) {
-        const a =
-          Math.pow(Math.sin((Math.PI * y) / 256), 2) *
-          (0.38 + 0.62 * random(y));
-        const grad = c.createLinearGradient(0, 0, 64, 0);
-        for (const stop of [0, 0.3, 0.5, 0.7, 1])
-          grad.addColorStop(
-            stop,
-            "rgba(255,255,255," +
-              a * Math.max(0, 1 - Math.abs(0.5 - stop) * 2) ** 3 +
-              ")",
-          );
-        c.fillStyle = grad;
-        c.fillRect(0, y, 64, 1);
-      }
-    });
-    this.reflections = Array.from({ length: 19 }, (_, j) => {
-      const m = led(
-        j < 7 ? 0xff001b : sunset ? 0xff8738 : 0x739dff,
-        rain ? 1.32 : 0.8,
-      );
-      Object.assign(m, {
-        map: streak,
-        emissiveMap: streak,
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-      });
-      const o = mesh(
-        g,
-        new T.PlaneGeometry(j < 7 ? 2.5 : 4, j < 7 ? 7 : 18),
-        m,
-        0,
-        0.022,
-        0,
-      );
-      o.rotation.x = -Math.PI / 2;
-      return o;
-    });
+    const streak = dry
+      ? null
+      : texture(64, 256, (c) => {
+          for (let y = 0; y < 256; y++) {
+            const a =
+              Math.pow(Math.sin((Math.PI * y) / 256), 2) *
+              (0.38 + 0.62 * random(y));
+            const grad = c.createLinearGradient(0, 0, 64, 0);
+            for (const stop of [0, 0.3, 0.5, 0.7, 1])
+              grad.addColorStop(
+                stop,
+                "rgba(255,255,255," +
+                  a * Math.max(0, 1 - Math.abs(0.5 - stop) * 2) ** 3 +
+                  ")",
+              );
+            c.fillStyle = grad;
+            c.fillRect(0, y, 64, 1);
+          }
+        });
+    this.reflections = Array.from(
+      { length: dry ? 0 : minimal ? 7 : 19 },
+      (_, j) => {
+        const m = led(
+          j < 7 ? 0xff001b : sunset ? 0xff8738 : 0x739dff,
+          rain ? 1.32 : 0.8,
+        );
+        Object.assign(m, {
+          map: streak,
+          emissiveMap: streak,
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        });
+        const o = mesh(
+          g,
+          new T.PlaneGeometry(j < 7 ? 2.5 : 4, j < 7 ? 7 : 18),
+          m,
+          0,
+          0.022,
+          0,
+        );
+        o.rotation.x = -Math.PI / 2;
+        return o;
+      },
+    );
     this.lamps = Array.from({ length: 6 }, (_, i) => {
       const o = new T.PointLight(
         sunset || (!id && i % 2 === 0) ? 0xff9041 : i % 2 ? 0x87afff : 0xcabfff,
@@ -482,9 +575,14 @@ export class HighwayGenerator {
       g.add(o);
       return o;
     });
-    if (rain) {
+    for (const o of this.reflections) curveMaterial(o.material, this.phase);
+    if (rain && !dry) {
       const a = [];
-      for (let j = 0; j < 1500; j++) {
+      for (
+        let j = 0;
+        j < (minimal ? 380 : graphics.preset === "quality" ? 2800 : 1500);
+        j++
+      ) {
         let x = random(j) * 32 - 16,
           y = random(j + 92) * 16,
           z = random(j + 84) * 80 - 68;
@@ -517,6 +615,10 @@ export class HighwayGenerator {
   }
   update(d, t, cars, x, fire) {
     if (this.beacon) this.beacon.emissiveIntensity = t % 1.4 < 0.34 ? 12 : 0.2;
+    this.phase.value = d / 110;
+    this.exit.position.z = ((d + 220) % 440) - 360;
+    this.exit.visible =
+      this.exit.position.z > -this.range && this.exit.position.z < 115;
     const nearby = cars.filter((a) => a.d > d).slice(0, 6);
     this.reflections.forEach((o, j) => {
       if (j < 6) {
@@ -536,7 +638,10 @@ export class HighwayGenerator {
       }
     });
     this.map.offset.y = -(d % 10) / 10;
-    this.chunks.forEach((o, j) => (o.position.z = (d % 140) + 140 - j * 140));
+    this.chunks.forEach((o, j) => {
+      o.position.z = (d % 140) + 140 - j * 140;
+      o.visible = o.position.z >= -this.range && o.position.z < 175;
+    });
     this.lamps.forEach((o, j) =>
       o.position.set(
         j % 2 ? this.lampX : -this.lampX,
@@ -544,6 +649,12 @@ export class HighwayGenerator {
         (d % 28) - Math.floor(j / 2) * 28,
       ),
     );
+    for (const lamp of this.lamps) {
+      const p = lamp.position;
+      const a = curve(d, p.z, p.x);
+      p.x = a.x;
+      p.y += a.y;
+    }
     if (this.rain) this.rain.position.set(0, -((t * 15) % 4), d % 9);
   }
   destroy() {

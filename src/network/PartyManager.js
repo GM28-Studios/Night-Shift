@@ -1,6 +1,7 @@
+import { crewProfile } from "./Session.js";
 import { Peer } from "peerjs";
 import { verify, proofFor } from "./Owner.js";
-const prefix = "slipstream-ns-v2-";
+const prefix = "slipstream-ns-v3-";
 const payload = (code, id, d) => JSON.stringify([code, id, d.name, d.plate]);
 let lastProof = new Map();
 function validate(code, id, d) {
@@ -20,9 +21,9 @@ function validate(code, id, d) {
 }
 const clean = (s, n) => String(s ?? "").slice(0, n);
 function driver(p) {
-  const d = { proof: clean(p.proof, 100) };
+  const d = { crew: crewProfile(p.crew), proof: clean(p.proof, 100) };
   for (const k of ["name", "model", "plate", "status"]) d[k] = clean(p[k], 30);
-  for (const k of ["mph", "score", "mult"])
+  for (const k of ["mph", "score", "mult", "live"])
     d[k] = Math.max(0, Math.min(1e10, Number(p[k]) || 0));
   return d;
 }
@@ -116,6 +117,8 @@ export class PartyManager {
             validate(this.code, id, d);
             this.people.set(id, d);
           }
+          if (type === "chat") this.chat(v, id);
+          if (type === "bank" && v?.run === this.run) this.bonus(v);
           if (type === "feed") this.broadcast("notice", clean(v, 100));
           if (type === "flash" && Number.isInteger(v?.key)) this.flash(v);
         } else {
@@ -136,7 +139,11 @@ export class PartyManager {
                 return [k, row];
               }),
             );
-          if (type === "start") this.started = true;
+          if (type === "start") {
+            this.started = true;
+            this.team = !!v.team;
+            this.run = v.start;
+          }
           if (type === "garage") this.started = false;
           if (
             [
@@ -146,6 +153,8 @@ export class PartyManager {
               "notice",
               "order",
               "settings",
+              "chat",
+              "bonus",
             ].includes(type)
           )
             this.event(type, v);
@@ -174,6 +183,28 @@ export class PartyManager {
       this.send("board", [...this.people]);
     } else this.send("stats", d);
   }
+  chat(text, id = this.id) {
+    const line = clean(text, 120).trim();
+    if (!line || !this.peer) return;
+    if (this.host)
+      this.broadcast(
+        "chat",
+        (this.people.get(id)?.name || "Driver") + " · " + line,
+      );
+    else this.send("chat", line);
+  }
+  bonus(value) {
+    if (
+      !this.team ||
+      !this.started ||
+      value.run !== this.run ||
+      !Number.isSafeInteger(value.points) ||
+      value.points <= 0
+    )
+      return;
+    if (this.host) this.broadcast("bonus", value);
+    else this.send("bank", value);
+  }
   feed(message) {
     if (this.host) this.broadcast("notice", message);
     else this.send("feed", message);
@@ -191,10 +222,12 @@ export class PartyManager {
   start(settings) {
     if (!this.host || this.started) return;
     this.started = true;
+    this.team = !!settings.team;
+    this.run = this.now + (this.peer ? 4500 : 3100);
     this.broadcast("start", {
       ...settings,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
-      start: this.now + (this.peer ? 4500 : 3100),
+      start: this.run,
     });
   }
 }

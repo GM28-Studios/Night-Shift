@@ -15,6 +15,8 @@
         <strong><i>///</i> SLIPSTREAM</strong><small>NIGHT SHIFT</small
         ><button id="career"></button
         ><button id="identity" hidden class="crown"></button
+        ><button id="crewBadge" hidden></button
+        ><button id="gear" aria-label="Settings">⚙</button
         ><button id="party">◉　Party</button>
       </header>
       <section id="hero">
@@ -32,7 +34,7 @@
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
-        <button id="version">v2.0</button>
+        <button id="version">v3.0</button>
         <div id="cars"></div>
         <div class="setup">
           <label
@@ -53,9 +55,13 @@
           >
           <label
             >Session<select id="duration">
-              <option value="180">3 minutes</option>
+              <option value="60">1 Min (Sprint)</option>
+              <option value="120">2 Min</option>
+              <option value="180" selected>3 Min</option>
               <option value="300">5 minutes</option>
-              <option value="0">Endless</option>
+              <option value="600">10 Min (Endurance)</option>
+              <option value="900">15 Min</option>
+              <option value="0">Endless (Unlimited)</option>
             </select></label
           >
           <button id="drive" class="primary">Start solo　 ↗</button>
@@ -65,6 +71,9 @@
     <section id="run" hidden>
       <div id="board" class="glass"></div>
       <button id="ability"></button>
+      <div id="flow"></div>
+      <button id="nitrous"></button><button id="chatToggle">T · Chat</button>
+      <div id="runChat"></div>
       <div id="timer"></div>
       <div id="count"></div>
       <div id="combo"><b></b></div>
@@ -80,6 +89,52 @@
       </div>
       <div id="events"></div>
     </section>
+    <div id="testing" hidden></div>
+    <dialog id="graphics" class="glass">
+      <div class="row">
+        <h2>Settings</h2>
+        <button id="dismiss">Done</button>
+      </div>
+      <label
+        >Graphics<select id="preset">
+          <option value="auto">Auto · Adaptive</option>
+          <option value="performance">Performance · Chromebook</option>
+          <option value="balanced">Balanced</option>
+          <option value="quality">Quality</option>
+        </select></label
+      >
+      <button id="test" class="primary">Test performance · 5s</button>
+      <p id="report">Balanced · FDR rain and rush hour traffic</p>
+      <button hidden id="apply">Apply recommended</button>
+      <details>
+        <summary>Advanced</summary>
+        <label
+          >Render scale<output></output
+          ><input type="range" min=".5" max="1.5" step=".05" id="scale"
+        /></label>
+        <label><input type="checkbox" id="bloom" />Bloom</label>
+        <label
+          >Weather & reflections<select id="weather">
+            <option value="full">Full</option>
+            <option value="minimal">Minimal</option>
+            <option value="off">Off</option>
+          </select></label
+        >
+        <label
+          >Frame rate<select id="cap">
+            <option value="30">30 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="0">Unlimited</option>
+          </select></label
+        >
+        <label
+          >Camera shake<output></output><input type="range" id="shake"
+        /></label>
+        <label
+          >Master volume<output></output><input type="range" id="volume"
+        /></label>
+      </details>
+    </dialog>
     <dialog id="access" class="glass">
       <h2>Owner access</h2>
       <form method="dialog">
@@ -98,6 +153,33 @@
         <button id="close">Close ×</button>
       </div>
       <label>Driver name<input maxlength="14" id="nick" /></label>
+      <details id="partnersPanel">
+        <summary>Crew Partners</summary>
+        <p id="currentCrew"></p>
+        <form id="crewForm">
+          <input
+            id="tag"
+            required
+            pattern="[A-Za-z]{3,4}"
+            maxlength="4"
+            placeholder="Tag · 3–4 letters"
+          /><input
+            id="crewName"
+            required
+            maxlength="22"
+            placeholder="Crew name"
+          /><input type="color" id="emblem" aria-label="Emblem color" /><button>
+            Save crew</button
+          ><button type="button" id="dropCrew">Leave crew</button>
+        </form>
+        <div id="partners"></div>
+      </details>
+      <label
+        >Party mode<select id="team">
+          <option value="0">Free-for-all</option>
+          <option value="1">Team Co-Op</option>
+        </select></label
+      ><label>Session<select id="partyDuration"></select></label>
       <div id="connect">
         <button id="create" class="primary">Create party</button>
         <div class="row">
@@ -115,6 +197,19 @@
           <button id="copy">Copy invite</button>
         </div>
         <div id="members"></div>
+        <div id="roomChat">
+          <div id="chat" class="glass">
+            <div id="messages"></div>
+            <form id="say">
+              <input
+                id="text"
+                placeholder="Party chat · 1 Ready / 2 Nice / 3 Bank"
+                maxlength="120"
+                autocomplete="off"
+              /><button>Send</button>
+            </form>
+          </div>
+        </div>
         <button id="leave">Leave party</button>
       </div>
       <p id="message"></p>

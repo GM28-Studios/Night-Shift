@@ -703,7 +703,34 @@ export function build(s, t) {
   batch(body);
   const driver = new T.Group();
   root.add(driver);
-  const helmet = mat([0xf0f5ff, 0xf64643, 0x9055ff][t.persona || 0]);
+  const helmet = mat(
+    [0x252832, 0xf6f7ff, 0x101011, t.accent || t.color][t.shell || 0],
+    0.28,
+    t.shell === 2 ? 0.95 : 0.21,
+  );
+  if (!t.shell && typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = c.height = 8;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#888";
+    ctx.fillRect(0, 0, 8, 8);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 4, 4);
+    ctx.fillRect(4, 4, 4, 4);
+    helmet.map = new T.CanvasTexture(c);
+    helmet.map.wrapS = helmet.map.wrapT = T.RepeatWrapping;
+    helmet.map.repeat.set(24, 12);
+  }
+  const visor = new T.MeshPhysicalMaterial({
+    color: [0x75aaff, 0x121622, 0xffbf39, 0x14faff, 0xffffff][t.visor ?? 1],
+    iridescence: t.visor === 0 ? 1 : 0,
+    metalness: t.visor === 4 ? 0 : 0.72,
+    roughness: 0.1,
+    transparent: t.visor === 4,
+    opacity: t.visor === 4 ? 0.32 : 1,
+    emissive: t.visor === 3 ? 0x00dafa : 0,
+    side: T.DoubleSide,
+  });
   mesh(
     driver,
     new T.SphereGeometry(0.146, 24, 16),
@@ -712,7 +739,7 @@ export function build(s, t) {
     h - 0.21,
     0.18,
   );
-  box(driver, dark, 0.26, 0.086, 0.122, -0.36, h - 0.203, 0.076, 0.04);
+  box(driver, visor, 0.26, 0.086, 0.122, -0.36, h - 0.203, 0.076, 0.04);
   box(driver, carbon, 0.38, 0.28, 0.185, -0.36, h - 0.468, 0.22, 0.075);
   root.userData = {
     driver,

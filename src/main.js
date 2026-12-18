@@ -1,3 +1,5 @@
+import { configure, benchmark, preset } from "./ui/Settings.js";
+import { mountSocial, stacked } from "./network/Session.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -35,11 +37,22 @@ const env = new RoomEnvironment(),
 scene.environment = target.texture;
 env.dispose();
 pm.dispose();
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new T.Vector2(640, 360), 0.38, 0.36, 1.09);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
+let composer, bloom;
+function setupEffects() {
+  if (composer) return;
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new T.Vector2(640, 360), 0.38, 0.36, 1.09);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
+function disposeEffects() {
+  if (!composer) return;
+  for (const pass of composer.passes) pass.dispose();
+  composer.dispose();
+  composer = null;
+  bloom = null;
+}
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.enablePan = false;
@@ -99,6 +112,23 @@ let car,
   pitch = 0,
   transition = 0;
 const hud = new HUD(() => (dirty = true));
+const social = mountSocial(party, hud, career);
+const graphics = configure(renderer.getContext(), () => {
+  resolution = graphics.scale;
+  resize();
+  if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
+});
+$("crewBadge").onclick = () => {
+  $("partnersPanel").open = true;
+  $("lobby").showModal();
+};
+$("partyDuration").innerHTML = $("duration").innerHTML;
+$("duration").onchange = () => ($("partyDuration").value = $("duration").value);
+$("partyDuration").onchange = () =>
+  ($("duration").value = $("partyDuration").value);
+$("nitrous").onclick = () => {
+  if (mode === "run" && party.now >= session.start) player.boost();
+};
 let clicks = 0,
   clean = true,
   paidMeters = 0,
@@ -107,6 +137,8 @@ let clicks = 0,
 async function unlock(secret) {
   if (await authenticate(secret)) {
     hud.owner = true;
+    career.full = true;
+    dirty = true;
     hud.tab = "Driver";
     hud.panel();
     hud.show("Owner verified", true);
@@ -141,10 +173,11 @@ function rebuild() {
   dirty = false;
   if (mirror) mirror.removeFromParent();
   if (car) dispose(car);
-  headlights.color.set(lights[hud.tune.lamp]);
+  const lamp = career.access["light" + hud.tune.lamp] ? hud.tune.lamp : 0;
+  headlights.color.set(lights[lamp]);
   car = build(hud.spec, {
     ...hud.tune,
-    beam: lights[hud.tune.lamp],
+    beam: lights[lamp],
     persona: career.persona,
   });
   scene.add(car);
@@ -158,18 +191,23 @@ function rebuild() {
   });
   showroom.add(mirror);
 }
-let resolution = 1,
+let resolution = graphics.scale,
   frameCount = 0,
   frameSeconds = 0;
 function resize() {
   const w = innerWidth,
     h = innerHeight;
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 1.5, Math.sqrt(2000000 / (w * h))) * resolution,
-  );
+  const profile = mode === "benchmark" ? preset("balanced") : graphics;
+  renderer.setPixelRatio(mode === "benchmark" ? 1 : resolution);
+  if (profile.bloom) {
+    setupEffects();
+    bloom.strength = profile.preset === "quality" ? 0.65 : 0.36;
+  } else disposeEffects();
   renderer.setSize(w, h, false);
-  composer.setPixelRatio(renderer.getPixelRatio());
-  composer.setSize(w, h);
+  if (profile.bloom) {
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+  }
   camera.aspect = w / h;
   camera.clearViewOffset();
   if (mode === "garage") {
@@ -192,7 +230,7 @@ window.onresize = resize;
 function garage() {
   if (mode === "run") career.complete(false);
   if (career.banned && party.peer) party.leave();
-  resolution = 1;
+  resolution = graphics.scale;
   frameCount = frameSeconds = 0;
   mode = "garage";
   sun.intensity = 2.1;
@@ -216,13 +254,15 @@ function garage() {
   controls.enabled = true;
   camera.position.set(5.12, 2.28, 4.91);
   controls.update();
-  shadow.position.x = 0;
+  shadow.position.set(0, 0.019, 0);
+  shadow.rotation.set(-Math.PI / 2, 0, 0);
   dirty = true;
   resize();
   sync();
 }
 function settings() {
   return {
+    team: party.peer ? +$("team").value : 0,
     route: +$("route").value,
     density: +$("density").value,
     duration: +$("duration").value,
@@ -231,15 +271,20 @@ function settings() {
 [...$("route").options].forEach((o, i) => (o.value = i));
 function start(data) {
   if (mode !== "garage") return;
-  if (!career.owned["car" + hud.i]) hud.select(0);
+  if (!career.access["car" + hud.i]) hud.select(0);
   if (dirty) rebuild();
   paidMeters = 0;
   clean = true;
   initialCoins = career.coins;
   initialXP = career.xp;
-  $("ability").hidden = !career.owned.night;
+  $("ability").hidden = !career.access.night;
+  $("text").blur();
   $("access").close();
   session = data;
+  party.team = !!data.team;
+  party.run = data.start;
+  $("graphics").close();
+  $("testing").hidden = true;
   mode = "run";
   keys = {};
   simTime = fireTime = roll = pitch = transition = 0;
@@ -251,17 +296,32 @@ function start(data) {
   headlights.visible = traffic.group.visible = true;
   controls.enabled = false;
   scene.environmentIntensity = 0.28;
-  world = new HighwayGenerator(scene, data.route);
+  world = new HighwayGenerator(scene, data.route, graphics);
+  traffic.range = world.range;
   traffic.reset(data.seed, data.density, data.route === 3);
   player = new VehiclePhysics(hud.spec, {
-    stages: career.upgrades[hud.i],
+    stages: career.levels(hud.i),
+    nitro: career.access.nitro,
     persona: career.persona,
     four: data.route === 3,
   });
-  combo = new ComboSystem((msg) => hud.show(msg), feed);
+  combo = new ComboSystem(
+    (msg, tier) => {
+      hud.show(msg, false, tier);
+      audio.chime(tier);
+    },
+    feed,
+    data.route === 3 ? 4 : 5,
+  );
+  combo.allies = () => (party.team ? stacked(party.people, party.id) : 0);
+  combo.share = (points) => {
+    if (combo.allies() > 0)
+      party.bonus({ run: party.run, points: Math.ceil(points * 0.1) });
+  };
   combo.persona = career.persona;
   combo.reward = (value) => career.award(value);
   audio.start(hud.i);
+  if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
   resize();
   telemetry();
 }
@@ -271,6 +331,14 @@ function finish(timed = false) {
   $("count").textContent = "";
   combo.bank();
   career.complete(timed && clean && !party.peer && player.d >= 1000);
+  updatePayout();
+  audio.stop();
+  telemetry();
+  $("results").showModal();
+  $("back").disabled = !party.host;
+  $("back").textContent = party.host ? "Return to garage" : "Waiting for host";
+}
+function updatePayout() {
   $("payout").textContent =
     "+" +
     Math.floor(career.xp - initialXP) +
@@ -281,11 +349,6 @@ function finish(timed = false) {
     "   ·   Heat " +
     career.heat +
     "/3";
-  audio.stop();
-  telemetry();
-  $("results").showModal();
-  $("back").disabled = !party.host;
-  $("back").textContent = party.host ? "Return to garage" : "Waiting for host";
 }
 function sync() {
   const active = !!party.code;
@@ -298,7 +361,14 @@ function sync() {
       ? "Start party　 ↗"
       : "Waiting for host"
     : "Start solo　 ↗";
-  for (const k of ["drive", "density", "route", "duration"])
+  for (const k of [
+    "drive",
+    "density",
+    "route",
+    "duration",
+    "partyDuration",
+    "team",
+  ])
     $(k).disabled = !party.host;
 }
 function handle(type, v) {
@@ -317,7 +387,26 @@ function handle(type, v) {
       hud.show(v, true);
       break;
     case "settings":
-      for (const k of ["density", "route", "duration"]) $(k).value = v[k];
+      for (const k of ["density", "route", "duration", "team"])
+        $(k).value = v[k];
+      $("partyDuration").value = v.duration;
+      break;
+    case "chat":
+      social.line(v);
+      break;
+    case "bonus":
+      if (
+        combo &&
+        party.team &&
+        v.run === session.start &&
+        Number.isSafeInteger(v.points) &&
+        v.points > 0
+      ) {
+        combo.total += v.points;
+        career.award(v.points / 200);
+        if (mode === "results") updatePayout();
+        hud.show("TEAM BANK +" + v.points, "", "uncommon");
+      }
       break;
     case "start":
       start(v);
@@ -345,6 +434,8 @@ function feed(msg) {
 function telemetry() {
   const mult = combo?.mult || 1;
   party.stats({
+    crew: career.crew,
+    live: combo?.chain || 0,
     owner: !!hud.owner,
     name: $("nick").value,
     model: hud.spec.make + " " + hud.spec.id,
@@ -365,7 +456,11 @@ function telemetry() {
   });
   if (party.host && party.peer && mode === "garage")
     party.send("settings", settings());
-  hud.board(party.people);
+  hud.board(
+    party.people,
+    party.peer && (mode === "garage" ? +$("team").value : party.team),
+  );
+  social.update(mode === "run");
 }
 setInterval(telemetry, 200);
 $("party").onclick = () => $("lobby").showModal();
@@ -378,6 +473,7 @@ function connect(code) {
   }
   audio.unlock();
   $("message").textContent = "Connecting…";
+  $("messages").replaceChildren();
   party.connect(code);
   $("drive").disabled = true;
 }
@@ -404,9 +500,9 @@ $("leave").onclick = () => {
 };
 $("drive").onclick = () => {
   audio.unlock();
-  if (!career.owned["car" + hud.i])
+  if (!career.access["car" + hud.i])
     return hud.show("Unlock this car or select an owned car", true);
-  if (settings().route >= 3 && !career.owned["map" + settings().route])
+  if (settings().route >= 3 && !career.access["map" + settings().route])
     return hud.show("Unlock this route in the studio", true);
   party.start(settings());
 };
@@ -420,7 +516,33 @@ if (invite) {
   $("lobby").showModal();
 }
 window.onkeydown = (e) => {
-  if (mode !== "run" || e.repeat) return;
+  if (e.repeat) return;
+  if (e.target === $("text")) {
+    if (e.code === "Escape") {
+      $("text").blur();
+      $("chat").hidden = mode === "run";
+      e.preventDefault();
+    }
+    return;
+  }
+  if (
+    party.peer &&
+    (mode === "run" || $("lobby").open) &&
+    !e.target.matches("input,select")
+  ) {
+    const msg = { Digit1: "Ready!", Digit2: "Nice pass!", Digit3: "Bank now!" }[
+      e.code
+    ];
+    if (msg) return party.chat(msg);
+    if (e.code === "KeyT" && mode === "run") {
+      e.preventDefault();
+      keys = {};
+      $("chatToggle").click();
+      return;
+    }
+  }
+  if (mode !== "run") return;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") $("nitrous").click();
   if (
     ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(
       e.code,
@@ -443,7 +565,13 @@ window.onkeydown = (e) => {
     transition = 0.3;
   }
   if (e.code === "KeyB") combo.bank();
-  if (e.code === "KeyF" && !player.beam) party.flash(player.flash(traffic));
+  if (e.code === "KeyF" && !player.beam) {
+    const order = player.flash(traffic);
+    const target = traffic.cars.find((c) => c.key === order?.key);
+    if (target && target.x < (traffic.four ? -5 : -6.8) && order.dest === 1)
+      combo.flash = { key: target.key, x: target.x, time: simTime };
+    party.flash(order);
+  }
 };
 window.onkeyup = (e) => (keys[e.code] = false);
 window.onblur = () => (keys = {});
@@ -498,24 +626,39 @@ function drive(dt) {
       audio.pop();
       fireTime = 0.19;
     }
-    combo.step(d, p.v);
-    traffic.update(time - step + d, p, combo, audio, () => {
-      clean = false;
-      if (party.peer) recordPenalty();
-      combo.reset();
-      hud.show("CRASH • CHAIN LOST");
-      feed("crashed");
-    });
+    combo.step(d, p.immune ? 0 : p.v, p.x);
+    traffic.update(
+      time - step + d,
+      p,
+      combo,
+      audio,
+      () => {
+        clean = false;
+        if (party.peer) recordPenalty();
+        combo.reset();
+        combo.flash = null;
+        hud.show("CRASH • CHAIN LOST");
+        feed("crashed");
+      },
+      d,
+      keys.KeyS || keys.ArrowDown,
+      step <= d + 1e-6,
+    );
     step -= d;
   } while (step > 1e-6);
   if (p.d - paidMeters >= 100) {
     const blocks = Math.floor((p.d - paidMeters) / 100);
-    career.award(blocks * 4);
+    career.award(blocks * 4 * combo.flow);
     paidMeters += blocks * 100;
   }
   world.update(p.d, time, traffic.cars, p.x, fireTime > 0);
   audio.update(p, keys.KeyW || keys.ArrowUp);
   const u = car.userData;
+  const bank = 0.034 * Math.sin(p.d / 110);
+  shadow.position.y = 0.019 + p.x * bank;
+  shadow.rotation.y = -bank;
+  car.position.y = p.x * bank;
+  car.rotation.z = bank;
   shadow.position.x = p.x;
   shadow.rotation.z = p.yaw;
   car.position.x = p.x;
@@ -546,10 +689,11 @@ function drive(dt) {
   const damp = 1 - Math.exp(-dt * 7);
   roll += (p.yaw * 0.32 - roll) * damp;
   pitch += ((keys.KeyS ? 0.043 : -p.rpm * 0.018) - pitch) * damp;
-  const shake = p.v > 67 ? (Math.random() - 0.5) * 0.024 : 0;
+  const shake =
+    p.v > 67 ? ((Math.random() - 0.5) * 0.024 * graphics.shake) / 100 : 0;
   const pos = cockpit
-    ? new T.Vector3(p.x - 0.36, u.belt + 0.298 + shake, 0.253)
-    : new T.Vector3(p.x + p.yaw * 2, 1.59 + shake + pitch, 5.95);
+    ? new T.Vector3(p.x - 0.36, u.belt + 0.298 + shake + p.x * bank, 0.253)
+    : new T.Vector3(p.x + p.yaw * 2, 1.59 + shake + pitch + p.x * bank, 5.95);
   const mix = transition > 0 || t < 0 ? 1 - Math.exp(-dt * 8) : 1;
   transition -= dt;
   camera.position.lerp(pos, mix);
@@ -559,33 +703,106 @@ function drive(dt) {
     cockpit ? u.belt + 0.02 : 0.63,
     cockpit ? -12 : -6,
   );
-  camera.rotateZ(roll);
+  camera.rotateZ(roll + bank * 0.75);
   camera.rotateX(pitch);
   camera.quaternion.slerp(old, 1 - mix);
   camera.fov += ((cockpit ? 71 : 57) + p.v * 0.226 - camera.fov) * damp;
   camera.updateProjectionMatrix();
   hud.tick(p, combo, remaining);
 }
+let testStart,
+  testLast,
+  samples,
+  nextFrame = 0,
+  warmed = false;
+$("test").onclick = () => {
+  if (party.peer) {
+    $("report").textContent = "Leave the party to run the solo benchmark.";
+    return;
+  }
+  $("graphics").close();
+  $("garage").hidden = true;
+  $("testing").hidden = false;
+  mode = "benchmark";
+  controls.enabled = false;
+  showroom.visible = false;
+  world = new HighwayGenerator(scene, 2, preset("balanced"));
+  traffic.range = world.range;
+  traffic.dark = 0;
+  traffic.reset(8842, 1);
+  player = new VehiclePhysics(hud.spec, {});
+  player.immune = 10;
+  player.v = 65;
+  traffic.group.visible = headlights.visible = true;
+  car.visible = true;
+  car.position.set(0, 0, 0);
+  car.rotation.set(0, 0, 0);
+  camera.position.set(0, 1.65, 6);
+  camera.lookAt(0, 0.65, -6);
+  camera.fov = 70;
+  samples = [];
+  testStart = null;
+  warmed = false;
+  resize();
+};
+function stress(now) {
+  if (!warmed) {
+    warmed = true;
+    testStart = null;
+  } else if (testStart === null) testStart = now;
+  else samples.push(now - testLast);
+  testLast = now;
+  const elapsed = testStart === null ? 0 : (now - testStart) / 1000;
+  player.d = 250 + elapsed * 65;
+  traffic.update(elapsed, player, null, null, () => {});
+  world.update(player.d, elapsed, traffic.cars, 0, false);
+  $("testing").textContent =
+    "FDR · Testing " + Math.max(0, 5 - elapsed).toFixed(1) + "s";
+  if (elapsed >= 5) {
+    const result = benchmark(samples);
+    $("testing").hidden = true;
+    garage();
+    rebuild();
+    $("report").textContent =
+      result.fps +
+      " FPS avg · 95% of frames ≤ " +
+      result.p95 +
+      " ms · " +
+      result.choice +
+      " recommended";
+    $("apply").dataset.choice = result.choice;
+    $("apply").hidden = false;
+    $("graphics").showModal();
+  }
+}
 garage();
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
+  const interval =
+    mode === "benchmark" || !graphics.cap ? 0 : 1000 / graphics.cap;
+  if (interval && now < nextFrame - 1) return;
+  nextFrame = interval
+    ? Math.max(nextFrame + interval, now + interval * 0.5)
+    : 0;
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   if (mode === "garage") {
     if (dirty) rebuild();
     controls.update();
   } else if (mode === "run") drive(dt);
-  composer.render();
-  if (mode === "run" && simTime > 1) {
+  if (mode === "benchmark") stress(now);
+  if (mode === "benchmark" || graphics.bloom) composer.render();
+  else renderer.render(scene, camera);
+  if (mode === "run" && simTime > 1 && graphics.preset === "auto") {
     frameCount++;
     frameSeconds += dt;
     if (frameSeconds >= 2) {
       const fps = frameCount / frameSeconds;
       const next =
-        fps < 52
+        fps < (graphics.cap === 30 ? 26 : 52)
           ? Math.max(0.65, resolution - 0.1)
-          : fps > 59
-            ? Math.min(1, resolution + 0.05)
+          : fps > (graphics.cap === 30 ? 29 : 59)
+            ? Math.min(1.5, resolution + 0.05)
             : resolution;
       if (next !== resolution) {
         resolution = next;

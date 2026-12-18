@@ -67,6 +67,22 @@ export class SoundEngine {
     }
     return { a, b };
   }
+  chime(tier) {
+    if (!this.ctx) return;
+    const c = this.ctx,
+      t = c.currentTime;
+    const frequency = { common: 520, uncommon: 780, rare: 1040 }[tier];
+    if (!frequency) return;
+    const osc = c.createOscillator(),
+      amp = c.createGain();
+    osc.frequency.value = frequency;
+    osc.frequency.setValueAtTime(frequency * 1.5, t + 0.07);
+    amp.gain.setValueAtTime(0.12, t);
+    amp.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    osc.connect(amp).connect(this.master);
+    osc.start();
+    osc.stop(t + 0.33);
+  }
   pop() {
     this.burst(275, 1, 0.18);
     this.burst(640, 0.55, 0.12, false, 0.076);

@@ -161,6 +161,12 @@ export class VehiclePhysics {
       yaw: 0,
     });
   }
+  boost() {
+    if (!this.tune.nitro || this.recharge > 0) return false;
+    this.nitro = 4;
+    this.recharge = 22;
+    return true;
+  }
   flash(traffic) {
     this.beam = 0.48;
     return traffic.target(this);
@@ -170,9 +176,11 @@ export class VehiclePhysics {
     this.immune = Math.max(0, this.immune - dt);
     this.beam = Math.max(0, this.beam - dt);
     const [engine, suspension, aero] = t.stages || [0, 0, 0];
+    this.nitro = Math.max(0, (this.nitro || 0) - dt);
+    this.recharge = Math.max(0, (this.recharge || 0) - dt);
     this.shift = Math.max(0, (this.shift || 0) - dt);
     const ratio = 1 + engine * 0.045,
-      max = s.mph * 0.44704 * (1 + engine * 0.03);
+      max = s.mph * 0.44704 * (1 + engine * 0.03) * (this.nitro ? 1.14 : 1);
     const throttle = +!!(k.KeyW || k.ArrowUp),
       brake = k.KeyS || k.ArrowDown;
     this.v = Math.min(
@@ -186,7 +194,7 @@ export class VehiclePhysics {
               : k.Space
                 ? -7
                 : throttle
-                  ? (this.shift ? 0 : s.accel) *
+                  ? (this.shift ? 0 : s.accel + (this.nitro ? 12 : 0)) *
                     ratio *
                     (1 - 0.92 * (this.v / max) ** 2)
                   : -1.8),

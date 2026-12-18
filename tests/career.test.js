@@ -9,14 +9,14 @@ test("Stock profile, purchase gates and reload", () => {
   const storage = { getItem: () => data, setItem: (_, v) => (data = v) };
   const c = new Career(storage);
   assert.equal(c.owned.car0, true);
-  assert.equal(c.buy("car1"), false);
+  assert.equal(c.buy("car5"), false);
   c.award(500);
   assert.equal(c.level, 2);
   assert.equal(c.coins, 450);
-  assert.equal(c.upgrade(1, 0), false);
+  assert.equal(c.upgrade(5, 0), false);
   c.award(6000);
-  assert.ok(c.buy("car1"));
-  assert.ok(!c.buy("car1"));
+  assert.ok(c.buy("car5"));
+  assert.ok(!c.buy("car5"));
   for (const cost of [300, 700, 1400]) {
     const old = c.coins;
     assert.ok(c.upgrade(1, 0));

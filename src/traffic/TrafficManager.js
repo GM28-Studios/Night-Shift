@@ -1,3 +1,4 @@
+import { curve } from "../world/Curve.js";
 import * as T from "three";
 import { box, mat, led, batch } from "../cars/CarBuilder.js";
 export function random(n) {
@@ -38,6 +39,7 @@ export function sample(seed, row, j, time, orders, four = false) {
     l,
     x: lane(start + pos),
     d: row * 46 + time * 23 + r(8) * 3,
+    moving: !!signal && pos > 0.02 && pos < 0.98,
     signal,
     start,
   };
@@ -113,7 +115,7 @@ export class TrafficManager {
       .sort((a, b) => a.d - b.d)[0];
     if (a) return { key: a.key, dest: p.x < lane(a.start) + 1.875 ? 1 : 0 };
   }
-  update(time, p, combo, sound, crash) {
+  update(time, p, combo, sound, crash, dt = 0, braking = false, render = true) {
     const center = Math.floor((p.d - 23 * time) / 46),
       cars = [];
     for (const [k, v] of this.orders)
@@ -125,6 +127,7 @@ export class TrafficManager {
           dz = c.d - p.d;
         if (row < 2 || dz < -38 || dz > 420) continue;
         cars.push(c);
+        combo?.observe(c, p, braking, dt, time);
         if (p.hits(c)) {
           p.crash();
           crash();
@@ -138,14 +141,19 @@ export class TrafficManager {
         ) {
           const gap = Math.abs(c.x - p.x) - (p.spec.width + c.w) / 2;
           if (gap < 3) sound.whoosh(p.v - 23, c.x - p.x);
-          combo.pass(gap, c.x - p.x, time);
+          combo.pass(gap, c.x - p.x, time, c, p.v);
         }
       }
     this.last = p.d - 23 * time;
     this.cars = cars;
+    if (!render) return;
+    if (combo)
+      for (const [key, state] of combo.targets)
+        if (time > state.until) combo.targets.delete(key);
     const counts = [0, 0, 0, 0];
     let n = 0;
     for (const c of cars) {
+      if (c.d - p.d > this.range) continue;
       let o = this.pool[c.kind][counts[c.kind]];
       if (!o) {
         const extra = vehicle(c.kind, 0x465977);
@@ -155,14 +163,16 @@ export class TrafficManager {
       }
       counts[c.kind]++;
       o.visible = true;
-      o.position.set(c.x, 0, p.d - c.d);
+      const aCurve = curve(p.d, p.d - c.d, c.x);
+      o.position.set(aCurve.x, aCurve.y, p.d - c.d);
+      o.rotation.set(0, aCurve.yaw, aCurve.bank);
       const { lamp, tail } = o.userData;
       tail.emissiveIntensity = 5 + 5 * (this.dark || 0);
       lamp.visible = !!c.signal && time % 0.64 < 0.32;
       lamp.position.x = c.signal * c.w * 0.445;
       if (n < 2 && c.d > p.d) {
         const a = this.lights[n++];
-        a.position.set(c.x, 0.54, p.d - c.d + c.l / 2 + 0.6);
+        a.position.set(aCurve.x, 0.54 + aCurve.y, p.d - c.d + c.l / 2 + 0.6);
         a.intensity = 3;
       }
     }

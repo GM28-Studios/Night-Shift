@@ -1,4 +1,4 @@
-# Slipstream • Night Shift
+# Slipstream • Night Shift v3.0
 
 A keyboard-driven, four- and five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
 
@@ -15,6 +15,21 @@ Open the URL printed by Vite. Pick a car along the bottom. Drag the car view to 
 
 Solo uses no signaling service. After package installation the local development server and the production preview can run without internet. The source index.html needs Vite. Opening it as a local file will prevent module loading.
 
+## Graphics and Chromebook setup
+
+Open the gear in the garage. The first visit selects Performance for up to four logical processors, up to 4 GB reported memory, or a reported Celeron, Intel UHD 600/605 or SwiftShader renderer. Other devices start in Auto. Browser privacy settings can limit detection. Preferences save under `shift-graphics` on this device.
+
+| Preset | Render scale | Effects |
+| --- | --- | --- |
+| Performance | 0.7× | Direct framebuffer, 30 FPS cap, dry road, no rain, shorter draw distance |
+| Auto | 0.65–1.5× | Adapts every two seconds during runs |
+| Balanced | 1× | Medium bloom, reflections and route weather |
+| Quality | Device scale up to 2× | Stronger bloom, denser rain and longer visibility |
+
+**Test performance** measures five seconds of uncapped Balanced rendering on FDR with moving traffic and rain. It reports average FPS and the 95th percentile frame time. Smaller frame times are smoother. Choose Apply recommended to save the suggestion. Run it outside a party. The simulation awards no points or heat. Real frame rates depend on hardware.
+
+Advanced settings adjust render scale, bloom, weather, 30/60/unlimited FPS, shake and volume. A manual scale switches Auto to fixed rendering. Quality uses native DPR up to 2× before manual changes. Only rendering and audio are local. The room shares the route, traffic seed, density and start timestamp.
+
 ## Controls
 
 | Input | Action |
@@ -26,6 +41,10 @@ Solo uses no signaling service. After package installation the local development
 | F | Flash high beams to request a lane change ahead |
 | C | Toggle low chase and cockpit cameras |
 | B | Bank the current chain |
+| Shift | Nitrous, 4 seconds of boost followed by 18 seconds of recharge |
+| N | Activate Midnight Protocol |
+| T | Open or hide race chat. Enter sends and Esc dismisses the input |
+| 1 / 2 / 3 | Send Ready, Nice pass or Bank now in the party |
 | Esc | Finish solo or end a hosted race for everyone. A guest leaves the party. |
 | Mouse drag / wheel | Orbit / zoom in the showroom |
 
@@ -37,12 +56,12 @@ The game targets desktop keyboards. It does not include touch pedals, gamepad co
 - **Body** adjusts the carbon hood, splitter and canards, spoiler, window transmission, plate and banner. Plate text is limited to eight characters. The banner supports 22 characters and suggested phrases.
 - **Wheels** adjusts rim style, caliper color, vertical body offset and camber. Tire centers compensate for camber.
 - **Tune** offers three permanent stages per car and category. Each track costs 300, 700 and 1,400 coins in order. Engine & Turbo adds 3% maximum speed and 4.5% acceleration per stage. Suspension & Tires improves steering and grip. Transmission & Aero shortens shifts by 45 ms per stage and settles lateral motion faster at speed.
-- **Driver** selects a persona. The Surgeon smooths steering and allows 1.26 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Helmet paint follows the persona.
+- **Driver** selects a persona. The Surgeon smooths steering and allows 1.26 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Scroll down in Driver to choose one of five visor finishes, a helmet shell and accent color. All helmet finishes are free.
 - **Paint → Headlights & DRLs** unlocks account-wide colors for 100–400 coins. Each car retains its own choice.
 
 ## Career and Midnight Protocol
 
-Start in the BMW. Select a locked car to preview it and see its purchase button. Select a locked route to buy it in the studio. The host supplies route access during party sessions. Guests can join even if they have yet to buy that route.
+Choose the BMW M4, Nissan GT-R or Toyota Supra for free. Body → License plate sets a single eight-character plate across all cars. On first load v3 imports the last selected v2 plate. Buy Nitrous under Driver for 100 coins at level one. Select a locked car to preview it and see its purchase button. Select a locked route to buy it in the studio. The host supplies route access during party sessions. Guests can join even if they have yet to buy that route.
 
 Earn 4 XP every 100 m, 12 XP for a near miss and 1 XP per 200 points banked. Each XP pays half a coin. Each 500 XP advances one level and grants 200 more coins. Fractional credit carries over. Rewards save immediately to localStorage under `shift-career`. A crash clears the active scoring chain. Only garage purchases spend coins. Clearing browser data removes local progress. Use one active tab per profile.
 
@@ -52,7 +71,7 @@ Party crashes and leaving a timed party via Esc each add one heat. At 3 heat the
 
 ## Owner verification
 
-Click **v2.0** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
+Click **v3.0** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. Verified owners start with temporary access to every vehicle, stage 3 in every category, all lighting, maps and abilities. Under Driver choose Use standard progression to return to the earned inventory or Enable full unlocks to restore access. Earned items remain saved separately. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
 
 The private README supplied separately holds the exact initial key. Keep it outside the published repository. The game embeds only the public key. PeerJS relays signatures bound to the room, peer ID, name and plate. Other clients verify them locally. This badge proves possession of a key. Local scores and purchases are editable by anyone controlling their own browser.
 
@@ -76,24 +95,38 @@ These are gameplay targets. Each car uses a simplified acceleration curve and si
 | Porsche 911 GT3 RS 992 | 518 | 184 | High grip, flat-six, [Porsche USA](https://newsroom.porsche.com/en_US/2022/products/porsche-911-gt3-rs-world-premiere-29439.html) |
 | Dodge Challenger SRT Hellcat Redeye | 797 | 203 | Loose rear, supercharged V8, [FCA US](https://www.prnewswire.com/news-releases/demon-possessed-2019-dodge-challenger-srt-hellcat-redeye-comes-to-life-300723221.html) |
 | Audi RS6 Avant C8 | 591 | 190 | Twin-turbo V8 wagon · 2,100 coins |
-| Toyota GR Supra A90 | 382 | 155 | B58 turbo I6 · 1,250 coins |
+| Toyota GR Supra A90 | 382 | 155 | B58 turbo I6 · starter |
 | Chevrolet Corvette Z06 C8 | 670 | 195 | Flat-plane V8 · 3,500 coins |
 
 ### Routes
 
-Shuto Expressway places warm and cool gantries against a twilight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive uses rain, denser fog and brighter road reflections. These are fictional endless straight corridors with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The four-lane A9 costs 1,400 coins and runs through pines and turbines. Bay Bridge costs 2,000 coins and features suspension spans and a coastal rock face.
+Shuto Expressway places warm and cool gantries against a twilight skyline. I-110 uses warm lamps, palm trees and sunset haze. FDR Drive uses rain, denser fog and brighter road reflections. These are fictional endless roads with sweeping curves, mild banking and closed construction exits with repeating procedural scenery. The locations inspire the scenery, with no attempt at geographic navigation. The four-lane A9 costs 1,400 coins and runs through pines and turbines. Bay Bridge costs 2,000 coins and features suspension spans and a coastal rock face.
 
 ## Scoring
 
-Pass traffic above 27 m/s (about 60 mph). A clean pass with less than 0.98 m of side clearance gives 500 base points. Passing between two vehicles on opposite sides within 0.32 seconds and 1.6 m of clearance earns a 1,000-point thread bonus and adds two multiplier levels. Every four continuous seconds above 60 m/s (about 134 mph) earns 350 base points. The first qualifying pass adds one multiplier level before scoring.
+Pass traffic above 27 m/s (about 60 mph). A clean pass with less than 0.98 m of side clearance gives 500 base points. Passing between two vehicles on opposite sides within 0.32 seconds and 1.6 m of clearance earns a 1,000-point thread bonus and adds two multiplier levels. Every four continuous seconds at 130 mph or above earns 350 base points. The first qualifying pass adds one multiplier level before scoring.
 
-Each event refills the five-second ring. The multiplier caps at 99×. Press B to bank early, or allow the timer to expire. Ending a session banks the remaining chain. Collision with traffic costs the live chain and most of your speed, with 2.4 seconds of recovery. Previously banked points remain. Barriers scrub speed. Standings rank by banked points.
+Each event refills the five-second ring. The multiplier caps at 99×. Press B to bank early, or allow the timer to expire. Ending a session banks the remaining chain. Collision with traffic costs the live chain and most of your speed, with 2.4 seconds of recovery. Previously banked points remain. Barriers scrub speed. The live board sorts everyone by banked plus unbanked points. Crashing can change your rank immediately.
+
+The bottom lane bars light up for nine seconds after crossing a lane at 15 m/s or faster. One or two lanes give 1× Flow, three give 1.25×, four give 1.5× and five give 1.75×. Full Sweep triggers at four lanes on A9 and five elsewhere. Flow increases stunt points before banking, so converted XP and coins carry the bonus once. It also scales near-miss and distance rewards. Crashes clear coverage.
+
+| Callout tier | Conditions and base points |
+| --- | --- |
+| Common | Clean pass 150, drafting within 14 m for 0.65s before passing 250, sustained high speed 350, near miss 500 |
+| Uncommon | Three lane changes in under 1.5s 750, braking within 0.4s of predicted impact and escaping 800, flashing and passing fast-lane traffic that moved aside 900, threading two cars 1,000 |
+| Rare | Three close passes in 2.5s 2,000, threading moving traffic 2,400, clearance within 14 cm at 160+ mph 2,800, holding 170+ mph and 10× for ten seconds 5,000 |
+
+## Crew Partners and party modes
+
+Open Party → Crew Partners or use Driver → Crew Partners. Enter a 3–4 letter tag, name and color. Save locally or select Join beside another connected driver's crew. Membership is a shared visual identity. Anyone can adopt matching details.
+
+Free-for-all ranks individual session points. Team Co-Op adds all live multipliers when scoring a new stunt. A 4× and a 6× streak give a 10× team combo. Banking while a teammate has a live chain grants each connected driver another 10% of the bank, rounded up. Shared credits enter banked totals directly and generate no further bonuses. The team header sums current individual totals. Standings reset each run. Chat and standings stay within the room.
 
 ## Host and join
 
 1. Everyone opens the same deployed version. The host clicks **Party**, chooses a driver name, then clicks **Create party**.
 2. Share the four-character room code privately or use **Copy invite**. Friends can open the invite, confirm their name and click **Join party**. They can also enter the code manually in Party.
-3. Check the crew list. The host counts toward the four seats. Close the dialog to customize cars. The host chooses route, traffic and 3 minutes, 5 minutes or Endless.
+3. Check the crew list. The host counts toward the four seats. Close the dialog to customize cars. The host chooses route, traffic and 1, 2, 3, 5, 10 or 15 minutes or Endless.
 4. The host clicks **Start party** once all drivers are connected. Everyone gets a countdown. Players never render or collide with one another. F requests are relayed to the room and affect the same traffic row.
 5. Timed runs finish automatically. The host can end the session with Esc and select **Return to garage** after the podium. Use **Leave party** in the lobby to return to solo.
 
@@ -139,6 +172,9 @@ Vite uses a relative base so project subpaths work. Keep generated assets togeth
 | File | Responsibility |
 | --- | --- |
 | index.html, style.css | Page, studio panels, race overlays and dialogs |
+| src/ui/Settings.js | Device detection, presets and benchmark analysis |
+| src/network/Session.js | Live ranks, team scoring, crew profiles and chat |
+| src/world/Curve.js | Shared road and traffic curvature |
 | src/main.js | Render loop, lighting, scene lifetime, camera transitions, keyboard and session flow |
 | src/cars/CarBuilder.js | Local geometry, material batching, decals, wheels, cockpit and cleanup |
 | src/network/PartyManager.js | Peer lifecycle, room limits, clock estimate, host relay |
