@@ -11,7 +11,8 @@ export class SoundEngine {
     }
     this.ctx.resume();
   }
-  start(i) {
+  start(i, motor = 0) {
+    if (i === 8) i = [0, 2, 3, 4][motor];
     this.stop();
     if (!this.ctx) return;
     this.index = i;

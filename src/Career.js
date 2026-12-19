@@ -1,5 +1,5 @@
-export const prices = [0, 0, 3200, 2800, 1800, 2100, 0, 3500];
-export const stages = [300, 700, 1400];
+export const prices = [0, 0, 3200, 2800, 1800, 2100, 0, 3500, 25000];
+export const stages = [300, 700, 1400, 2500, 4200];
 export const lights = ["#bceaff", "#50ceff", "#ffcb36", "#ff1840", "#ad55ff"];
 export const catalog = {
   nitro: 100,
@@ -40,6 +40,7 @@ export class Career {
     const initial = stockCareer();
     for (const key of Object.keys(initial))
       this[key] = saved?.[key] ?? initial[key];
+    for (const levels of Object.values(this.upgrades)) levels[3] ??= 0;
     Object.assign(this.owned, { car0: true, car1: true, car6: true });
     Object.defineProperty(this, "full", { value: false, writable: true });
   }
@@ -59,7 +60,7 @@ export class Career {
     return this.full ? allItems : this.owned;
   }
   levels(i) {
-    return this.full ? [3, 3, 3] : this.upgrades[i] || [0, 0, 0];
+    return this.full ? [5, 5, 5, 5] : this.upgrades[i] || [0, 0, 0, 0];
   }
   save() {
     try {
@@ -87,8 +88,8 @@ export class Career {
     return true;
   }
   upgrade(i, k) {
-    if (!this.owned["car" + i] || ![0, 1, 2].includes(k)) return false;
-    const levels = (this.upgrades[i] ??= [0, 0, 0]),
+    if (!this.owned["car" + i] || ![0, 1, 2, 3].includes(k)) return false;
+    const levels = (this.upgrades[i] ??= [0, 0, 0, 0]),
       price = stages[levels[k]];
     if (!price || price > this.coins) return false;
     levels[k]++;

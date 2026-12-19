@@ -134,6 +134,8 @@ function shell(p, m, rows) {
   mesh(p, g, m);
 }
 export function build(s, t) {
+  const custom = t.i === 8;
+  if (custom) t = { ...t, wing: t.rear === 0 ? 1 : 0 };
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);
@@ -292,6 +294,7 @@ export function build(s, t) {
   for (let a = -3; a <= 3; a++)
     B(dark, 0.026, 0.14, 0.29, a * 0.19, 0.205, l - 0.04);
   if (t.split) B(carbon, w * 2.05, 0.052, 0.44, 0, 0.148, -l + 0.09, 0.025);
+  const titanium = custom && t.rear === 2 ? mat(0x758dea, 0.92, 0.16) : null;
   const wheels = [],
     pipes = [];
   for (const q of [-1, 1]) {
@@ -335,12 +338,81 @@ export function build(s, t) {
     B(paint, 0.22, 0.106, 0.165, x * 1.112, belt + 0.125, -0.57, 0.048);
     B(silver, 0.16, 0.071, 0.012, x * 1.12, belt + 0.122, -0.487);
     B(dark, 0.44, 0.175, 0.09, x * 0.68, nose - 0.122, -l + 0.005, 0.04);
-    if (bmw) {
+    if (custom ? t.fascia === 0 : bmw) {
       B(dark, 0.32, 0.53, 0.103, q * 0.174, 0.437, -l - 0.015, 0.05);
       for (let j = 0; j < 5; j++)
         B(carbon, 0.25, 0.014, 0.02, q * 0.174, 0.257 + j * 0.084, -l - 0.071);
     } else B(dark, r35 ? 1.03 : 0.82, 0.26, 0.08, 0, 0.44, -l - 0.016);
-    if (wagon) {
+    if (custom) {
+      const front = -l - 0.077;
+      if (t.fascia === 1) {
+        for (let j = 0; j < 9; j++)
+          B(
+            carbon,
+            0.017,
+            0.232,
+            0.033,
+            q * (0.025 + j * 0.044),
+            0.44,
+            front,
+          ).rotation.z = q * 0.23;
+        ring(body, silver, 0.09, 0.012, q * 0.25, 0.44, front - 0.015);
+      }
+      if (t.fascia === 2)
+        B(carbon, 0.091, 0.385, 0.099, q * 0.46, 0.395, front).rotation.z =
+          q * 0.38;
+      if (t.fascia === 3) {
+        for (const f of [0.56, 0.79])
+          ring(body, white, 0.086, 0.014, x * f, nose - 0.105, front);
+      } else {
+        B(white, 0.37, 0.028, 0.032, x * 0.68, nose - 0.116, front).rotation.z =
+          q * (0.1 + t.fascia * 0.12);
+        B(white, 0.024, 0.087, 0.032, x * 0.83, nose - 0.14, front);
+      }
+      if (t.roof === 0) {
+        B(
+          carbon,
+          0.35,
+          0.104,
+          0.43,
+          q * 0.174,
+          belt + 0.065,
+          -1.06,
+          0.04,
+        ).rotation.x = 0.1;
+        B(dark, 0.28, 0.055, 0.026, q * 0.16, belt + 0.074, -1.276);
+      } else if (t.roof === 1) {
+        B(carbon, 0.264, 0.043, 0.45, q * 0.316, belt + 0.045, -1.05, 0.02);
+        ring(
+          body,
+          silver,
+          0.087,
+          0.018,
+          q * 0.316,
+          belt + 0.08,
+          -1.07,
+        ).rotation.x = Math.PI / 2;
+      } else if (t.roof === 2)
+        mesh(
+          body,
+          new T.SphereGeometry(1, 20, 12),
+          paint,
+          q * 0.315,
+          h - 0.035,
+          0.13,
+        ).scale.set(0.34, 0.108, 0.47);
+      if (t.rear === 1)
+        B(
+          carbon,
+          0.87,
+          0.11,
+          0.19,
+          q * 0.425,
+          belt + 0.094,
+          l - 0.077,
+          0.035,
+        ).rotation.x = -0.35;
+    } else if (wagon) {
       B(silver, 0.045, 0.055, 1.95, x * 0.65, h + 0.045, 0.76, 0.02);
       B(paint, 0.16, 0.26, 0.17, x * 0.83, belt + 0.145, 1.29, 0.055);
       B(red, 0.71, 0.025, 0.036, x * 0.42, belt - 0.15, l + 0.065);
@@ -461,7 +533,7 @@ export function build(s, t) {
           0.27 + j * 0.083,
           -l + 0.135,
         ).rotation.x = -0.2;
-    if (rs || mus)
+    if (!custom && (rs || mus))
       for (let j = 0; j < (rs ? 6 : 1); j++)
         B(
           dark,
@@ -505,20 +577,35 @@ export function build(s, t) {
           l + 0.066,
         ).rotation.z = q * (lam ? -0.38 : 0.05);
     }
-    for (let j = 0; j < (z06 ? 2 : wagon || lam || rs ? 1 : 2); j++) {
+    for (
+      let j = 0;
+      j <
+      (custom ? (t.rear === 2 ? 2 : 1) : z06 ? 2 : wagon || lam || rs ? 1 : 2);
+      j++
+    ) {
       const px =
           q *
-          (z06
-            ? 0.088 + 0.173 * j
-            : wagon
-              ? 0.68
-              : lam || rs
-                ? 0.125
-                : 0.56 + j * 0.17),
-        py = lam ? 0.55 : 0.27;
-      ring(body, silver, 0.073, 0.012, px, py, l + 0.105).scale.x = wagon
-        ? 1.8
-        : 1;
+          (custom
+            ? t.rear === 3
+              ? 0.112
+              : 0.55 + 0.17 * j
+            : z06
+              ? 0.088 + 0.173 * j
+              : wagon
+                ? 0.68
+                : lam || rs
+                  ? 0.125
+                  : 0.56 + j * 0.17),
+        py = !custom && lam ? 0.55 : 0.27;
+      ring(
+        body,
+        custom && t.rear === 2 ? titanium : silver,
+        0.073,
+        0.012,
+        px,
+        py,
+        l + 0.105,
+      ).scale.x = wagon ? 1.8 : 1;
       B(dark, 0.123, 0.112, 0.045, px, py, l + 0.066, 0.044);
       pipes.push([px, py, l + 0.13]);
     }
@@ -561,7 +648,8 @@ export function build(s, t) {
         ).rotation.z = Math.PI / 2);
       disk(rubber, 0.338, 0.246, 0);
       disk(dark, 0.268, 0.255, 0);
-      disk(silver, 0.206, 0.012, 0.134);
+      const stage = t.brakes || 0;
+      disk(silver, 0.19 + 0.008 * stage, 0.012, 0.134);
       disk(dark, 0.153, 0.01, 0.143);
       ring(
         wheel,
@@ -576,13 +664,24 @@ export function build(s, t) {
         root,
         cal,
         0.047,
-        0.195,
+        0.169 + 0.009 * stage,
         0.08,
         x * 0.911 + q * 0.15,
         0.354,
         z + 0.152,
         0.018,
       );
+      for (let j = 0; j < Math.ceil(stage / 2); j++) {
+        const piston = mesh(
+          root,
+          new T.CylinderGeometry(0.023, 0.023, 0.018, 12),
+          cal,
+          x * 0.911 + q * 0.174,
+          0.354 + (j - (Math.ceil(stage / 2) - 1) / 2) * 0.055,
+          z + 0.152,
+        );
+        piston.rotation.z = Math.PI / 2;
+      }
       const count = [5, 16, 10][t.rim];
       for (let j = 0; j < count; j++) {
         const a = (j * Math.PI * 2) / count;

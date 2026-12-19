@@ -9,7 +9,11 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <canvas id="view" aria-label="3D vehicle preview and highway"></canvas>
+    <canvas
+      id="view"
+      tabindex="-1"
+      aria-label="3D vehicle preview and highway"
+    ></canvas>
     <main id="garage">
       <header>
         <strong><i>///</i> SLIPSTREAM</strong><small>NIGHT SHIFT</small
@@ -27,14 +31,15 @@
       <aside class="glass">
         <div class="row">
           <h2>Build studio</h2>
-          <small id="saved">● SAVED</small>
+          <button id="labOpen">Build Lab</button
+          ><small id="saved">● SAVED</small>
         </div>
         <nav></nav>
         <div id="options"></div>
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
-        <button id="version">v3.2</button>
+        <button id="version">v3.3</button>
         <div id="cars"></div>
         <div class="setup">
           <label
@@ -81,7 +86,9 @@
     </button>
     <section class="glass" id="radio" hidden>
       <div class="row">
-        <small>FM　/　NIGHT SHIFT</small><button id="stopRadio">Stop</button
+        <small id="dragRadio">⠿　RADIO</small
+        ><button id="resume">Resume Driving</button
+        ><button id="stopRadio">Stop</button
         ><button id="minimize" aria-label="Minimize radio">−</button>
       </div>
       <form id="station" class="row">
@@ -104,7 +111,20 @@
       <div id="board" class="glass"></div>
       <button id="ability"></button>
       <div id="flow"></div>
-      <button id="nitrous"></button><button id="chatToggle">T · Chat</button>
+      <button id="nitrous">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" />
+          <circle id="chargeArc" pathLength="100" cx="50" cy="50" r="46" /></svg
+        ><span id="boostText"></span>
+      </button>
+      <button id="tuneToggle">Tab · Controls</button>
+      <section id="liveControls" class="glass" hidden>
+        <div class="row">
+          <h2>Live tuning</h2>
+          <button id="tuneClose">Done</button>
+        </div>
+      </section>
+      <button id="chatToggle">T · Chat</button>
       <div id="runChat"></div>
       <div id="timer"></div>
       <div id="count"></div>
@@ -127,6 +147,7 @@
         <h2>Settings</h2>
         <button id="dismiss">Done</button>
       </div>
+      <div id="garageControls"></div>
       <label
         >Graphics<select id="preset">
           <option value="auto">Auto · Adaptive</option>

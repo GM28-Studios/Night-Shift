@@ -2,7 +2,12 @@ import { mountRadio } from "./ui/Radio.js";
 import { Ghosts } from "./cars/Ghosts.js";
 import { conditions } from "./Conditions.js";
 import { curve } from "./world/Curve.js";
-import { configure, benchmark, preset } from "./ui/Settings.js";
+import {
+  steeringControls,
+  configure,
+  benchmark,
+  preset,
+} from "./ui/Settings.js";
 import { mountSocial, stacked } from "./network/Session.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -102,6 +107,32 @@ for (let i = 0; i < 24; i++)
 const party = new PartyManager(handle);
 const ghosts = new Ghosts(scene);
 mountRadio($);
+const preferences = steeringControls($);
+$("labOpen").onclick = () => $("cars").children[8].click();
+const sparks = new T.Group();
+scene.add(sparks);
+const amber = led(0xffac36, 6);
+for (let i = 0; i < 14; i++)
+  mesh(sparks, new T.OctahedronGeometry(0.026), amber);
+sparks.visible = false;
+let sparkTime = 0,
+  sparkSide = 0,
+  sparkZ = 0;
+function contactEffect(dt) {
+  sparkTime = Math.max(0, sparkTime - dt);
+  sparks.visible = sparkTime > 0;
+  if (!sparks.visible) return;
+  const age = 0.28 - sparkTime;
+  sparks.position.set(player.x + sparkSide, 0.34, sparkZ);
+  sparks.children.forEach((o, i) => {
+    o.position.set(
+      Math.sin(i * 12) * age * 2,
+      age * (1 + (i % 5)) - age * age * 9,
+      age * (3 + i),
+    );
+    o.scale.set(1, 1, 3);
+  });
+}
 let sentAt = -Infinity;
 let car,
   mirror,
@@ -157,6 +188,13 @@ async function unlock(secret) {
   if (await authenticate(secret)) {
     hud.owner = true;
     career.full = !career.standardProgression;
+    if (
+      career.full &&
+      !secret &&
+      hud.savedSlot !== undefined &&
+      mode === "garage"
+    )
+      hud.select(hud.savedSlot);
     dirty = true;
     hud.tab = "Driver";
     hud.panel();
@@ -197,6 +235,8 @@ function rebuild() {
   headlights.color.set(lights[lamp]);
   car = build(hud.spec, {
     ...hud.tune,
+    i: hud.i,
+    brakes: career.levels(hud.i)[3],
     plate: hud.activePlate,
     beam: lights[lamp],
     persona: career.persona,
@@ -249,6 +289,9 @@ function resize() {
 }
 window.onresize = resize;
 function garage() {
+  sparkTime = 0;
+  sparks.visible = false;
+  $("liveControls").hidden = true;
   ghosts.clear();
   party.positions.clear();
   if (mode === "run") career.complete(false);
@@ -326,12 +369,20 @@ function start(data) {
   traffic.range = world.range;
   traffic.reset(data.seed, data.density, data.route === 3);
   player = new VehiclePhysics(hud.spec, {
+    controls: preferences,
     stages: career.levels(hud.i),
     nitro: career.access.nitro,
     persona: career.persona,
     condition: data.condition,
     four: data.route === 3,
   });
+  if (data.team && data.grid?.length > 1) {
+    const slot = data.grid.indexOf(party.id);
+    player.x =
+      (data.route === 3
+        ? [-1.875, 1.875, -5.625, 5.625]
+        : [0, 3.75, -3.75, 7.5])[slot] ?? 0;
+  }
   combo = new ComboSystem(
     (msg, tier) => {
       hud.show(msg, false, tier);
@@ -348,7 +399,9 @@ function start(data) {
   combo.persona = career.persona;
   combo.reward = (value) =>
     career.award(value * conditions[data.condition].payout);
-  audio.start(hud.i);
+  audio.start(hud.i, hud.tune.motor);
+  $("mediaURL").blur();
+  $("view").focus();
   if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
   resize();
   telemetry();
@@ -429,6 +482,33 @@ function handle(type, v) {
     case "chat":
       social.line(v);
       break;
+    case "bump": {
+      if (
+        mode !== "run" ||
+        !party.team ||
+        v.run !== session.start ||
+        player.immune
+      )
+        break;
+      const sign = v.a === party.id ? -1 : v.b === party.id ? 1 : 0;
+      if (
+        !sign ||
+        !Number.isFinite(v.kick) ||
+        !Number.isFinite(v.push) ||
+        Math.abs(v.kick) > 24 ||
+        Math.abs(v.push) > 1
+      )
+        break;
+      player.bump(v, sign);
+      sparkSide = v.lateral
+        ? (-Math.sign(sign * v.kick) * player.spec.width) / 2
+        : 0;
+      sparkZ = v.lateral
+        ? 0
+        : (Math.sign(sign * v.kick) * player.spec.length) / 2;
+      sparkTime = 0.28;
+      break;
+    }
     case "bonus":
       if (
         combo &&
@@ -476,6 +556,7 @@ function telemetry() {
     look: {
       ...hud.tune,
       i: hud.i,
+      brakes: career.levels(hud.i)[3],
       beam: lights[career.access["light" + hud.tune.lamp] ? hud.tune.lamp : 0],
     },
     name: $("nick").value,
@@ -586,6 +667,11 @@ window.onkeydown = (e) => {
     }
   }
   if (mode !== "run") return;
+  if (e.code === "Tab" || (e.code === "Escape" && !$("liveControls").hidden)) {
+    e.preventDefault();
+    $("tuneToggle").click();
+    return;
+  }
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") $("nitrous").click();
   if (
     ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(
@@ -697,6 +783,7 @@ function drive(dt) {
     combo.reward(blocks * 3.5 * combo.flow);
     paidMeters += blocks * 100;
   }
+  contactEffect(dt);
   world.update(p.d, time, traffic.cars, p.x, fireTime > 0);
   audio.update(p, keys.KeyW || keys.ArrowUp);
   const u = car.userData;
@@ -761,6 +848,8 @@ function drive(dt) {
         x: p.x,
         d: p.d,
         speed: p.v,
+        vx: p.vx,
+        immune: !!p.immune,
         yaw: p.yaw,
         roll,
         pitch,

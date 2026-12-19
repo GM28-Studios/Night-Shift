@@ -880,3 +880,74 @@ body:has(#run:not([hidden])) #radioToggle {
     top: 155px;
   }
 }
+
+#labOpen {
+  font-size: 11px;
+  color: var(--mint);
+  padding: 4px 8px;
+}
+#dragRadio {
+  cursor: move;
+  touch-action: none;
+  flex: 1;
+  user-select: none;
+}
+#radio .row:first-child button {
+  font-size: 11px;
+  padding: 5px;
+}
+#radio {
+  max-width: 96vw;
+  max-height: 95vh;
+}
+#tuneToggle,
+#liveControls {
+  position: absolute;
+  pointer-events: auto;
+  right: 3%;
+  top: 32%;
+  z-index: 4;
+}
+#liveControls {
+  padding: 16px;
+  width: min(320px, 92vw);
+  max-height: 60vh;
+  overflow: auto;
+}
+#view:focus {
+  outline: none;
+}
+#nitrous {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: #061728dd;
+  font: 700 11px monospace;
+  white-space: pre-line;
+  padding: 10px;
+  border: 0;
+}
+#nitrous svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: #ffffff26;
+  stroke-width: 6;
+}
+#chargeArc {
+  stroke: currentColor;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+}
+#nitrous.cooling {
+  color: #ffac55;
+}
+#nitrous.cooling:has(#chargeArc) {
+  background: #271b16e6;
+}
+#radioToggle {
+  white-space: nowrap;
+}
+
+#labOpen.on { border-color: var(--mint); background: #143132; }

@@ -17,9 +17,9 @@ test("v2 saves gain starters and owner overlay is reversible", () => {
   assert.ok(
     c.access.map4 && c.access.nitro && c.access.light4 && c.access.car7,
   );
-  assert.deepEqual(c.levels(5), [3, 3, 3]);
+  assert.deepEqual(c.levels(5), [5, 5, 5, 5]);
   c.full = false;
-  assert.deepEqual(c.levels(5), [1, 2, 0]);
+  assert.deepEqual(c.levels(5), [1, 2, 0, 0]);
   assert.ok(!c.access.nitro);
 });
 test("Nitrous boost lasts four seconds followed by 18 seconds recharge", () => {

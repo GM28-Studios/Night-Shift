@@ -41,7 +41,7 @@ test("Stock reset clears purchases, upgrades, penalty, cosmetics, and active abi
       light0: true,
     });
     assert.deepEqual(state.upgrades, {});
-    assert.deepEqual(state.levels(0), [0, 0, 0]);
+    assert.deepEqual(state.levels(0), [0, 0, 0, 0]);
     assert.deepEqual(
       [state.ready, state.end, state.heat, state.persona],
       [0, 0, 0, 0],

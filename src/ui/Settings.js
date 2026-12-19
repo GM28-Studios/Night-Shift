@@ -98,3 +98,44 @@ export function configure(gl, change) {
   };
   return options;
 }
+
+export function steeringControls(get) {
+  const prefs = { sensitivity: 1, stiffness: 1 };
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem("shift-steering"));
+  } catch {}
+  for (const key of Object.keys(prefs)) {
+    const inputs = [];
+    function set(value) {
+      prefs[key] = Math.max(0.6, Math.min(1.5, Number(value) || 1));
+      for (const input of inputs) {
+        input.value = Math.round(prefs[key] * 100);
+        input.previousElementSibling.value = input.value + "%";
+      }
+    }
+    for (const parent of ["garageControls", "liveControls"]) {
+      const label = document.createElement("label");
+      label.textContent =
+        key === "sensitivity" ? "Steering Sensitivity" : "Steering Stiffness";
+      const input = document.createElement("input");
+      Object.assign(input, { type: "range", min: 60, max: 150, step: 1 });
+      label.append(document.createElement("output"), input);
+      get(parent).append(label);
+      inputs.push(input);
+      input.oninput = () => {
+        set(input.value / 100);
+        try {
+          localStorage.setItem("shift-steering", JSON.stringify(prefs));
+        } catch {}
+      };
+      input.onchange = () => input.blur();
+    }
+    set(saved?.[key]);
+  }
+  get("tuneToggle").onclick = get("tuneClose").onclick = () => {
+    get("liveControls").hidden = !get("liveControls").hidden;
+    get("view").focus();
+  };
+  return prefs;
+}

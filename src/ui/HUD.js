@@ -2,7 +2,7 @@ import { visors } from "../cars/CarBuilder.js";
 import { plateText, globalClaim } from "../network/PlateRegistry.js";
 import { plateEndpoint } from "../config.js";
 import { rank, stacked } from "../network/Session.js";
-import { roster } from "../physics/VehiclePhysics.js";
+import { roster, vehicle, nitroLevel } from "../physics/VehiclePhysics.js";
 import {
   Career,
   prices,
@@ -27,6 +27,16 @@ const el = (tag, text, parent) => {
 export function defaults(s) {
   return {
     color: s.color,
+    ...(s.i === 8
+      ? {
+          title: "Prototype",
+          chassis: 0,
+          fascia: 0,
+          roof: 0,
+          rear: 0,
+          motor: 0,
+        }
+      : {}),
     finish: 0,
     hood: false,
     wing: [0, 1, 1, 1, 0, 0, 0, 0][s.i],
@@ -46,6 +56,58 @@ export function defaults(s) {
     lamp: 0,
   };
 }
+const slots = [
+  ...roster,
+  { ...roster[0], i: 8, make: "Custom", id: "Build Lab" },
+];
+const labFields = [
+  ["title", "Build name", "text", 18],
+  [
+    "chassis",
+    "Chassis",
+    [
+      "Widebody Coupe",
+      "Mid-Engine Exotic Wedge",
+      "Street Muscle Fastback",
+      "Performance Sport Wagon",
+    ],
+  ],
+  [
+    "fascia",
+    "Front fascia",
+    [
+      "Twin-Kidney Aggressive",
+      "Twin-Turbo Mesh Intake",
+      "Split Carbon Fang",
+      "Quad-Light Muscle",
+    ],
+  ],
+  [
+    "roof",
+    "Hood & roof",
+    [
+      "Vented Carbon Scoop",
+      "Twin-Turbo Cutout",
+      "Double-Bubble Roof",
+      "Sleek Flush",
+    ],
+  ],
+  [
+    "rear",
+    "Rear layout",
+    [
+      "Swan-Neck GT Wing",
+      "Carbon Ducktail",
+      "Quad Titanium Tips",
+      "Center-Exit Dual",
+    ],
+  ],
+  [
+    "motor",
+    "Engine voice",
+    ["Twin-Turbo Inline-6", "Screaming V10", "Flat-6 Boxer", "Supercharged V8"],
+  ],
+];
 const panels = {
   Paint: [
     ["color", "Body paint", "color"],
@@ -97,7 +159,7 @@ export class HUD {
     try {
       data = JSON.parse(localStorage.getItem(GARAGE_SAVE_KEY));
     } catch {}
-    this.builds = roster.map((s, i) => ({
+    this.builds = slots.map((s, i) => ({
       ...defaults(s),
       ...data?.builds?.[i],
     }));
@@ -108,11 +170,15 @@ export class HUD {
       this.save();
       this.refresh();
     };
-    roster.forEach((s, i) => {
+    slots.forEach((s, i) => {
       const btn = el("button", "", $("cars"));
       el("small", "0" + (i + 1), btn);
       btn.append(s.make + " " + s.id);
-      btn.onclick = () => this.select(i);
+      btn.onclick = () => {
+        if (i === 8) this.tab = "Lab";
+        else if (this.tab === "Lab") this.tab = "Paint";
+        this.select(i);
+      };
     });
     this.tab = "Paint";
     for (const key in panels)
@@ -126,11 +192,13 @@ export class HUD {
     };
     $("identity").onclick = $("career").onclick;
     $("route").onchange = () => this.panel();
+    this.savedSlot = slots[data?.i] ? data.i : undefined;
     this.select(career.access["car" + data?.i] ? data.i : 0);
   }
   resetStock() {
     career.resetStock();
-    this.builds = roster.map(defaults);
+    this.builds = slots.map(defaults);
+    this.savedSlot = 0;
     this.assignment = null;
     this.claim = null;
     this.plate = this.builds[0].plate;
@@ -190,7 +258,7 @@ export class HUD {
                     : "Local plate");
   }
   get spec() {
-    return roster[this.i];
+    return vehicle({ ...this.tune, i: this.i });
   }
   get tune() {
     return this.builds[this.i];
@@ -211,7 +279,15 @@ export class HUD {
     }
   }
   select(i) {
+    if (i !== 8 && this.tab === "Lab") this.tab = "Paint";
     this.i = i;
+    this.describe();
+    this.panel();
+    this.save();
+    this.change();
+  }
+  describe() {
+    const i = this.i;
     const s = this.spec;
     $("make").textContent =
       "0" + (i + 1) + "　 /　 " + s.make + "　 •　 " + s.id;
@@ -221,9 +297,6 @@ export class HUD {
     [...$("cars").children].forEach((btn, j) =>
       btn.classList.toggle("on", i === j),
     );
-    this.panel();
-    this.save();
-    this.change();
   }
   refresh() {
     const c = career;
@@ -245,7 +318,10 @@ export class HUD {
     $("identity").textContent =
       "♛ [OWNER] " + $("nick").value + " • " + this.activePlate;
     for (const [j, b] of [...$("cars").children].entries()) {
-      b.textContent = roster[j].make + " " + roster[j].id;
+      b.textContent =
+        j === 8
+          ? this.builds[8].title || "Build Lab"
+          : slots[j].make + " " + slots[j].id;
       el("small", c.access["car" + j] ? "OWNED" : prices[j] + " C", b);
     }
     for (const j of [3, 4])
@@ -258,6 +334,7 @@ export class HUD {
     document
       .querySelectorAll("nav button")
       .forEach((b) => b.classList.toggle("on", b.textContent === this.tab));
+    $("labOpen").classList.toggle("on", this.tab === "Lab");
     const panel = $("options");
     panel.replaceChildren();
     this.refresh();
@@ -290,41 +367,53 @@ export class HUD {
     const route = "map" + $("route").value;
     if (catalog[route] && !c.access[route]) buy(route, "Unlock route");
     if (!c.access["car" + i]) {
-      buy("car" + i, "Unlock " + this.spec.name);
+      buy(
+        "car" + i,
+        i === 8 ? "Unlock Custom Build Lab" : "Unlock " + this.spec.name,
+      );
       el(
         "p",
         "Preview only · Earn coins in the BMW or another owned car.",
         panel,
       );
     }
+    if (i === 8) {
+      if (this.tab === "Lab") {
+        el("h2", "Custom Build Lab", panel);
+        if (!c.access.car8) return;
+      } else
+        button("Custom Build Lab", () => {
+          this.tab = "Lab";
+        });
+    }
     if (this.tab === "Tune") {
       if (!c.access["car" + i]) return;
       const levels = c.levels(i);
-      ["Engine & Turbo", "Suspension & Tires", "Transmission & Aero"].forEach(
-        (title, k) => {
-          const n = levels[k];
-          el("label", title + " · " + (n ? "Stage " + n : "Stock"), panel);
-          const bar = el("progress", "", panel);
-          bar.max = 3;
-          bar.value = n;
-          el(
-            "small",
-            [
-              "+3% speed · +4.5% acceleration",
-              "+4.5% response · better wet grip",
-              "45 ms faster shifts · steadier at speed",
-            ][k],
-            panel,
-          );
-          if (n < 3)
-            button("Buy stage " + (n + 1), () => c.upgrade(i, k), stages[n]);
-        },
-      );
-      el(
-        "p",
-        "Stage 1 · 300 C   /   Stage 2 · 700 C   /   Stage 3 · 1400 C",
-        panel,
-      );
+      [
+        "Engine & Turbo",
+        "Suspension & Tires",
+        "Transmission & Aero",
+        "Brakes",
+      ].forEach((title, k) => {
+        const n = levels[k];
+        el("label", title + " · " + (n ? "Stage " + n : "Stock"), panel);
+        const bar = el("progress", "", panel);
+        bar.max = 5;
+        bar.value = n;
+        el(
+          "small",
+          [
+            "+3% speed · +4.5% acceleration",
+            "+4.5% response · better wet grip",
+            "Faster shifts · steadier at speed",
+            "Larger rotors · shorter stops · less fade",
+          ][k],
+          panel,
+        );
+        if (n < 5)
+          button("Buy stage " + (n + 1), () => c.upgrade(i, k), stages[n]);
+      });
+      el("p", stages.join(" / ") + " C", panel);
     }
     if (this.tab === "Driver") {
       el("label", "Persona", panel);
@@ -464,7 +553,10 @@ export class HUD {
       };
     }
     document.querySelector("aside").scrollTop = 0;
-    for (const [key, name, type, extra] of panels[this.tab]) {
+    for (const [key, name, type, extra] of this.tab === "Lab"
+      ? labFields
+      : panels[this.tab]) {
+      if (i === 8 && key === "wing") continue;
       const l = el("label", name, panel),
         range = typeof type === "number",
         select = Array.isArray(type),
@@ -520,6 +612,7 @@ export class HUD {
           this.claimStatus();
           for (const build of this.builds) build.plate = this.plate;
         }
+        if (this.tab === "Lab") this.describe();
         if (range) out.value = t[key];
         this.refresh();
         this.save();
@@ -647,7 +740,10 @@ export class HUD {
       .join(" ");
     $("flow").textContent = coverage + "　" + c.flow + "× FLOW";
     $("nitrous").hidden = !p.tune.nitro;
-    $("nitrous").textContent = p.nitro
+    const fill = nitroLevel(p);
+    $("chargeArc").style.strokeDashoffset = 100 * (1 - fill);
+    $("nitrous").classList.toggle("cooling", !!p.recharge && !p.nitro);
+    $("boostText").textContent = p.nitro
       ? "BOOST " + p.nitro.toFixed(1)
       : p.recharge
         ? "N₂O · " + Math.ceil(p.recharge) + "s"

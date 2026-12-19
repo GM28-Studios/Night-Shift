@@ -44,10 +44,88 @@ export function mountRadio(get) {
     button = get("radioToggle"),
     play = get("player"),
     input = get("mediaURL");
+
+  const handle = get("dragRadio");
+  let pos, drag;
+  try {
+    pos = JSON.parse(localStorage.getItem("shift-radio"));
+  } catch {}
+  function place() {
+    if (panel.hidden) return;
+    const box = panel.getBoundingClientRect();
+    const x = Math.max(0, Math.min(pos?.x ?? box.left, innerWidth - box.width));
+    const y = Math.max(
+      0,
+      Math.min(pos?.y ?? box.top, innerHeight - box.height),
+    );
+    Object.assign(panel.style, {
+      left: x + "px",
+      top: y + "px",
+      right: "auto",
+    });
+  }
+  handle.onpointerdown = (e) => {
+    const r = panel.getBoundingClientRect();
+    drag = { x: e.clientX - r.left, y: e.clientY - r.top };
+    handle.setPointerCapture(e.pointerId);
+  };
+  handle.onpointermove = (e) => {
+    if (!drag) return;
+    pos = { x: e.clientX - drag.x, y: e.clientY - drag.y };
+    place();
+  };
+  handle.onlostpointercapture = () => {
+    drag = null;
+    pos = { x: panel.offsetLeft, y: panel.offsetTop };
+    try {
+      localStorage.setItem("shift-radio", JSON.stringify(pos));
+    } catch {}
+  };
+  new ResizeObserver(place).observe(panel);
+  window.addEventListener("resize", place);
+  function resume() {
+    document.activeElement?.blur();
+    if (!get("run").hidden) get("view").focus({ preventScroll: true });
+  }
+  get("resume").onclick = () => {
+    toggle();
+    resume();
+  };
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!panel.hidden && !panel.contains(e.target) && e.target !== button)
+        resume();
+    },
+    true,
+  );
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        e.key === "Escape" &&
+        !panel.hidden &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        toggle();
+        resume();
+      }
+    },
+    true,
+  );
+  // Cross-origin players consume key events. Give pointer clicks time to complete.
+  window.addEventListener("blur", () =>
+    setTimeout(() => {
+      if (!get("run").hidden && play.contains(document.activeElement)) resume();
+    }, 350),
+  );
   function toggle() {
     panel.hidden = !panel.hidden;
     button.setAttribute("aria-expanded", String(!panel.hidden));
-    if (panel.hidden) button.blur();
+    if (panel.hidden) resume();
+    else place();
   }
   button.onclick = get("minimize").onclick = toggle;
   get("stopRadio").onclick = () => {

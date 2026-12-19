@@ -146,6 +146,48 @@ export const roster = [
     i,
   }),
 );
+
+export function vehicle(t) {
+  if (t.i !== 8) return roster[t.i];
+  const base = roster[[0, 2, 4, 5][t.chassis] ?? 0];
+  const engine = roster[[0, 2, 3, 4][t.motor] ?? 0];
+  return {
+    ...base,
+    make: "Lab",
+    id: t.title?.trim() || "Prototype",
+    name: t.title?.trim() || "Prototype",
+    engine: engine.engine,
+    hp: engine.hp,
+    accel: (engine.accel + base.accel) / 2,
+    mph: (engine.mph + base.mph) / 2,
+  };
+}
+export function nitroLevel(p) {
+  return p.nitro > 0
+    ? p.nitro / 4
+    : p.recharge > 0
+      ? Math.max(0, 1 - p.recharge / 18)
+      : 1;
+}
+export function contact(a, b, sa, sb) {
+  const dx = b.x - a.x,
+    dz = b.d - a.d;
+  const side = (sa.width + sb.width) / 2 - Math.abs(dx);
+  const depth = (sa.length + sb.length) / 2 - Math.abs(dz);
+  if (side <= 0 || depth <= 0) return null;
+  const lateral = side < depth;
+  const sign = Math.sign(lateral ? dx : dz) || 1;
+  const closing = Math.max(
+    0,
+    sign * (lateral ? a.vx - b.vx : a.speed - b.speed),
+  );
+  const kick = sign * Math.min(lateral ? 9 : 24, closing * 0.59 + 0.5);
+  return {
+    lateral,
+    kick,
+    push: sign * Math.min(0.8, (lateral ? side : depth) * 0.52),
+  };
+}
 export class VehiclePhysics {
   constructor(spec, tune) {
     Object.assign(this, {
@@ -156,6 +198,9 @@ export class VehiclePhysics {
       v: 0,
       vx: 0,
       steering: 0,
+      heat: 0,
+      bumpX: 0,
+      bumpD: 0,
       surface: conditions[conditionKey(tune.condition)],
       gear: 1,
       rpm: 0.12,
@@ -163,6 +208,15 @@ export class VehiclePhysics {
       beam: 0,
       yaw: 0,
     });
+  }
+  bump({ lateral, kick, push }, sign) {
+    if (lateral) {
+      this.bumpX += sign * (push + kick * 0.055);
+      this.vx += sign * kick;
+    } else {
+      this.bumpD += sign * push;
+      this.v = Math.max(0, this.v + sign * kick);
+    }
   }
   boost() {
     if (!this.tune.nitro || this.recharge > 0) return false;
@@ -178,7 +232,7 @@ export class VehiclePhysics {
     const { spec: s, tune: t } = this;
     this.immune = Math.max(0, this.immune - dt);
     this.beam = Math.max(0, this.beam - dt);
-    const [engine, suspension, aero] = t.stages || [0, 0, 0];
+    const [engine, suspension, aero, brakes = 0] = t.stages || [0, 0, 0];
     this.nitro = Math.max(0, (this.nitro || 0) - dt);
     this.recharge = Math.max(0, (this.recharge || 0) - dt);
     this.shift = Math.max(0, (this.shift || 0) - dt);
@@ -186,6 +240,18 @@ export class VehiclePhysics {
       max = s.mph * 0.44704 * (1 + engine * 0.03) * (this.nitro ? 1.14 : 1);
     const throttle = +!!(k.KeyW || k.ArrowUp),
       brake = k.KeyS || k.ArrowDown;
+    this.heat = Math.max(
+      0,
+      Math.min(
+        1,
+        this.heat +
+          dt * (brake && this.v > 10 ? 0.18 / (1 + brakes * 0.2) : -0.24),
+      ),
+    );
+    const stopping =
+      17 *
+      (1 + brakes * (0.045 + 0.025 * Math.min(1, this.v / 65))) *
+      (1 - (this.heat * 0.19) / (1 + brakes * 0.35));
     this.v = Math.min(
       max,
       Math.max(
@@ -193,7 +259,7 @@ export class VehiclePhysics {
         this.v +
           dt *
             (brake
-              ? -17 * this.surface.braking
+              ? -stopping * this.surface.braking
               : k.Space
                 ? -7
                 : throttle
@@ -212,12 +278,17 @@ export class VehiclePhysics {
     const highSpeed = speedFraction ** 2 * (3 - 2 * speedFraction);
     const traction =
       this.surface.grip + (1 - this.surface.grip) * suspension * 0.11;
+    const { sensitivity = 1, stiffness = 1 } = t.controls || {};
     const inputRate = steer
-      ? (t.persona === 0 ? 26 : 30) * (1 + 0.035 * suspension)
-      : 32;
+      ? (t.persona === 0 ? 26 : 30) * sensitivity * (1 + 0.035 * suspension)
+      : 32 * stiffness;
     this.steering += (steer - this.steering) * -Math.expm1(-inputRate * dt);
     const slide = k.Space ? 0.36 : 1;
-    const lock = 8.653125 * (1 + 0.018 * suspension) * (1 - 0.08 * highSpeed);
+    const lock =
+      8.653125 *
+      sensitivity *
+      (1 + 0.018 * suspension) *
+      (1 - 0.08 * highSpeed);
     const target =
       this.steering *
       Math.min(0.5 * this.v, lock) *
@@ -226,15 +297,18 @@ export class VehiclePhysics {
     const settling = steer ? 1 : 1 + (aero * 0.12 * this.v) / max;
     // Steering input recenters quickly even when the tires still carry lateral speed.
     const rate =
-      (steer ? 48 : 28) *
+      (steer ? 48 / Math.sqrt(stiffness) : 28 * stiffness) *
       s.grip *
       (1 + suspension * 0.045) *
       slide *
       settling *
       traction ** (1.4 + 0.55 * highSpeed);
     this.vx += (target - this.vx) * -Math.expm1(-rate * dt);
-    this.x += this.vx * dt;
-    this.d += this.v * dt;
+    const blend = -Math.expm1(-18 * dt);
+    this.x += this.vx * dt + this.bumpX * blend;
+    this.d = Math.max(0, this.d + this.v * dt + this.bumpD * blend);
+    this.bumpX *= 1 - blend;
+    this.bumpD *= 1 - blend;
     this.yaw =
       -Math.atan2(this.vx, Math.max(15, this.v)) *
       (k.Space ? 1.8 : s.i === 4 ? 1.1 : 0.68);
@@ -248,7 +322,9 @@ export class VehiclePhysics {
       limits = [0.22, 0.36, 0.5, 0.65, 0.81, 1.01];
     this.gear = 1 + limits.findIndex((n) => this.v / max < n);
     this.rpm = Math.max(0.12, this.v / max / limits[this.gear - 1]);
-    if (this.gear > old) this.shift = 0.18 - aero * 0.045;
+    if (this.gear > old)
+      this.shift =
+        0.18 - Math.min(3, aero) * 0.045 - Math.max(0, aero - 3) * 0.015;
     return this.gear > old;
   }
   hits(a) {
@@ -262,6 +338,7 @@ export class VehiclePhysics {
     this.v *= 0.24;
     this.steering = 0;
     this.vx = 0;
+    this.bumpX = this.bumpD = 0;
     this.immune = 2.4;
   }
 }

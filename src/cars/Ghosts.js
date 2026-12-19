@@ -1,10 +1,10 @@
 import { Vector3 } from "three";
 import { build, dispose } from "./CarBuilder.js";
-import { roster } from "../physics/VehiclePhysics.js";
+import { vehicle } from "../physics/VehiclePhysics.js";
 import { interpolate } from "../network/Motion.js";
 
 function spawn(scene, d, key) {
-  const root = build(roster[d.look.i], { ...d.look, plate: d.plate });
+  const root = build(vehicle(d.look), { ...d.look, plate: d.plate });
   const materials = new Map();
   root.traverse((o) => {
     if (o.isLight) o.visible = false;
@@ -73,7 +73,7 @@ export class Ghosts {
         1,
         Math.max(Math.abs(z) / 5, Math.abs(x - player.x) / 2.15),
       );
-      const alpha = 0.09 + 0.72 * fade * fade;
+      const alpha = party.team && fade > 0.82 ? 1 : 0.09 + 0.72 * fade * fade;
       for (const [m, data] of g.materials) {
         m.opacity = data.opacity * alpha;
         m.depthWrite = data.solid && fade > 0.85;

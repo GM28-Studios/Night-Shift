@@ -2,6 +2,7 @@ import { lights } from "../Career.js";
 const limit = (x, max, min = 0) => Math.min(max, Math.max(min, Number(x) || 0));
 export function appearance(v = {}) {
   const t = {
+    title: String(v.title || "").slice(0, 18),
     banner: String(v.banner ?? "").slice(0, 22),
     beam: lights.includes(v.beam) ? v.beam : lights[0],
   };
@@ -9,7 +10,13 @@ export function appearance(v = {}) {
     t[key] = /^#[a-f\d]{6}$/i.test(v[key]) ? String(v[key]) : "#ffffff";
   for (const key of ["lit", "split", "hood"]) t[key] = !!v[key];
   for (const [key, max] of Object.entries({
-    i: 7,
+    i: 8,
+    brakes: 5,
+    chassis: 3,
+    fascia: 3,
+    roof: 3,
+    rear: 3,
+    motor: 3,
     finish: 3,
     wing: 1,
     tint: 100,
@@ -24,6 +31,8 @@ export function appearance(v = {}) {
 }
 export function motion(v) {
   const p = {
+    vx: limit(v.vx, 25, -25),
+    immune: !!v.immune,
     brake: !!v.brake,
     beam: !!v.beam,
     run: v.run,

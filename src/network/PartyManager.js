@@ -1,3 +1,4 @@
+import { contact, vehicle } from "../physics/VehiclePhysics.js";
 import { ownerPin } from "../config.js";
 import { conditionKey } from "../Conditions.js";
 import { crewProfile } from "./Session.js";
@@ -196,6 +197,7 @@ export class PartyManager {
               "settings",
               "chat",
               "bonus",
+              "bump",
             ].includes(type)
           )
             this.event(type, v);
@@ -219,12 +221,49 @@ export class PartyManager {
     this.send(type, v);
     this.event(type, v);
   }
+  resolveContacts() {
+    const now = this.now;
+    const cars = [];
+    for (const [id, d] of this.people) {
+      const frame = this.positions.get(id);
+      if (
+        !d.look ||
+        frame?.run !== this.run ||
+        now - frame.time > 350 ||
+        frame.immune
+      )
+        continue;
+      const age = Math.min(0.15, Math.max(0, (now - frame.time) / 1000));
+      cars.push({
+        id,
+        spec: vehicle(d.look),
+        ...frame,
+        d: frame.d + frame.speed * age,
+        x: frame.x + frame.vx * age,
+      });
+    }
+    for (let i = 0; i < cars.length; i++)
+      for (const b of cars.slice(i + 1)) {
+        const a = cars[i],
+          key = JSON.stringify([a.id, b.id]);
+        const hit = contact(a, b, a.spec, b.spec);
+
+        if (!hit || this.contacts.get(key) > now) continue;
+        this.contacts.set(key, now + 130);
+        this.broadcast("bump", { run: this.run, a: a.id, b: b.id, ...hit });
+      }
+  }
   move(p) {
     if (!this.started || !this.peer) return;
     const frame = motion({ ...p, run: this.run, time: this.now });
+    if (this.team && this.host) {
+      this.positions.set(this.id, frame);
+      this.resolveContacts();
+    }
     this.send("motion", this.host ? [this.id, frame] : frame);
   }
   stats(d) {
+    if (this.peer && this.id === "solo") return;
     d.requested = plateText(d.plate);
     d.active = !!(d.active ?? d.owner);
     if (d.active || d.owner) d.proof = proofFor(payload(this.code, this.id, d));
@@ -282,10 +321,12 @@ export class PartyManager {
   start(settings) {
     if (!this.host || this.started) return;
     this.started = true;
+    this.contacts = new Map();
     this.team = !!settings.team;
     this.run = this.now + (this.peer ? 4500 : 3100);
     this.broadcast("start", {
       ...settings,
+      grid: [this.id, ...this.connections.keys()],
       condition: conditionKey(settings.condition),
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
       start: this.run,
