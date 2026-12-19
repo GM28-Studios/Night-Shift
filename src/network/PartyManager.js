@@ -1,23 +1,33 @@
+import { ownerPin } from "../config.js";
 import { conditionKey } from "../Conditions.js";
 import { crewProfile } from "./Session.js";
 import { Peer } from "peerjs";
 import { verify, proofFor } from "./Owner.js";
-const prefix = "slipstream-ns-v31-";
-const payload = (code, id, d) => JSON.stringify([code, id, d.name, d.plate]);
+import { PlateRegistry, plateText } from "./PlateRegistry.js";
+import { motion, appearance } from "./Motion.js";
+const prefix = "slipstream-ns-v32-";
+const payload = (code, id, d) =>
+  JSON.stringify([code, id, d.name, d.requested]);
 let lastProof = new Map();
 function validate(code, id, d) {
   const message = payload(code, id, d);
   if (!d.proof) return;
   const previous = lastProof.get(id);
   if (previous?.message === message && previous.proof === d.proof) {
-    d.owner = previous.valid;
+    if (previous.valid) {
+      if (d.active) d.priority = 2;
+      d.owner = d.show;
+    }
     return;
   }
   const record = { message, proof: d.proof, valid: false };
   lastProof.set(id, record);
   verify(message, d.proof).then((valid) => {
     record.valid = valid;
-    d.owner = valid;
+    if (valid) {
+      if (d.active) d.priority = 2;
+      d.owner = d.show;
+    }
   });
 }
 const clean = (s, n) => String(s ?? "").slice(0, n);
@@ -26,6 +36,11 @@ function driver(p) {
   for (const k of ["name", "model", "plate", "status"]) d[k] = clean(p[k], 30);
   for (const k of ["mph", "score", "mult", "live"])
     d[k] = Math.max(0, Math.min(1e10, Number(p[k]) || 0));
+  d.requested = plateText(p.requested ?? p.plate);
+  d.plate = plateText(p.plate);
+  d.owner = !!p.owner;
+  d.priority = p.active ? 1 : 0;
+  d.look = appearance(p.look || {});
   return d;
 }
 export class PartyManager {
@@ -54,6 +69,8 @@ export class PartyManager {
     lastProof.clear();
     this.connections.clear();
     this.people.clear();
+    this.registry = new PlateRegistry();
+    this.positions = new Map();
     clearTimeout(this.timeout);
   }
   connect(code) {
@@ -113,10 +130,24 @@ export class PartyManager {
         const { type, value: v } = m;
         if (this.owner) {
           if (type === "ping") c.send({ type: "pong", value: [v, Date.now()] });
+          if (type === "motion" && this.started && v?.run === this.run) {
+            const p = motion(v);
+            this.positions.set(id, p);
+            for (const other of this.connections.values())
+              if (other !== c && other.open)
+                other.send({ type: "motion", value: [id, p] });
+          }
           if (type === "stats" && v) {
             const d = driver(v);
-            validate(this.code, id, d);
+            d.active = !!v.active;
+            d.show = d.owner;
+            if (!ownerPin) {
+              d.priority = 0;
+              d.owner = false;
+            }
+            if (v.active || d.show) validate(this.code, id, d);
             this.people.set(id, d);
+            this.registry.resolve(this.people);
           }
           if (type === "chat") this.chat(v, id);
           if (type === "bank" && v?.run === this.run) this.bonus(v);
@@ -132,11 +163,18 @@ export class PartyManager {
           if (type === "pong") {
             this.offset = v[1] - (Date.now() + v[0]) / 2;
           }
+          if (
+            type === "motion" &&
+            this.started &&
+            v?.[1]?.run === this.run &&
+            this.people.has(v[0])
+          )
+            this.positions.set(v[0], motion(v[1]));
           if (type === "board" && Array.isArray(v))
             this.people = new Map(
               v.slice(0, 4).map(([k, d]) => {
                 const row = driver(d);
-                validate(this.code, k, row);
+
                 return [k, row];
               }),
             );
@@ -167,6 +205,8 @@ export class PartyManager {
         if (this.peer !== peer || this.connections.get(id) !== c) return;
         this.connections.delete(id);
         this.people.delete(id);
+        this.positions.delete(id);
+        this.registry.resolve(this.people);
         if (!this.owner) fail("Host disconnected");
       });
     };
@@ -179,11 +219,25 @@ export class PartyManager {
     this.send(type, v);
     this.event(type, v);
   }
+  move(p) {
+    if (!this.started || !this.peer) return;
+    const frame = motion({ ...p, run: this.run, time: this.now });
+    this.send("motion", this.host ? [this.id, frame] : frame);
+  }
   stats(d) {
-    if (d.owner) d.proof = proofFor(payload(this.code, this.id, d));
+    d.requested = plateText(d.plate);
+    d.active = !!(d.active ?? d.owner);
+    if (d.active || d.owner) d.proof = proofFor(payload(this.code, this.id, d));
     if (this.host) {
+      d.priority = d.active ? (d.proof ? 2 : 1) : 0;
       this.people.set(this.id, d);
-      this.send("board", [...this.people]);
+      this.registry.resolve(this.people);
+      this.send(
+        "board",
+        [...this.people].map(
+          ([id, { priority, proof, active, show, ...row }]) => [id, row],
+        ),
+      );
     } else this.send("stats", d);
   }
   chat(text, id = this.id) {
@@ -192,7 +246,10 @@ export class PartyManager {
     if (this.host)
       this.broadcast(
         "chat",
-        (this.people.get(id)?.name || "Driver") + " · " + line,
+        (this.people.get(id)?.owner ? "[OWNER] " : "") +
+          (this.people.get(id)?.name || "Driver") +
+          " · " +
+          line,
       );
     else this.send("chat", line);
   }

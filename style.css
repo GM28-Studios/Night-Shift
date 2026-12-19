@@ -771,3 +771,112 @@ summary {
     padding: 4px;
   }
 }
+
+#ghosts {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ghostTag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font:
+    700 14px Consolas,
+    monospace;
+  color: white;
+  background: #080f20dd;
+  border-bottom: 2px solid var(--mint);
+  padding: 5px 10px;
+  white-space: nowrap;
+  transform-origin: bottom center;
+  border-radius: 5px;
+  text-shadow: 0 1px 3px black;
+}
+header {
+  padding-right: calc(var(--gap) + 98px);
+}
+#radioToggle,
+#radio {
+  position: fixed;
+  z-index: 6;
+  right: var(--gap);
+}
+#radioToggle {
+  top: calc(4.5vh - 18px);
+  color: var(--mint);
+}
+body:has(#run:not([hidden])) #radioToggle {
+  right: calc(3% + 120px);
+  top: 4%;
+}
+#radio {
+  top: max(10vh, 62px);
+  width: min(380px, 94vw);
+  max-height: 80vh;
+  overflow: auto;
+  padding: 13px;
+  background: #091124ed;
+  z-index: 7;
+}
+#radio .row {
+  gap: 6px;
+  margin-bottom: 8px;
+}
+#radio input {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+}
+#radio iframe {
+  border: 0;
+  width: 100%;
+  display: block;
+  border-radius: 9px;
+}
+#radioError,
+#duplicate {
+  color: #ffaf86;
+  font-size: 12px;
+}
+#claimStatus {
+  display: block;
+  color: var(--mint);
+  letter-spacing: 1px;
+  margin: 8px 0;
+}
+.ownerControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffe3a2;
+}
+@media (max-width: 1000px) {
+  header small,
+  header #identity,
+  header #crewBadge {
+    display: none;
+  }
+  header {
+    gap: 4px;
+  }
+  header button {
+    padding: 4px;
+  }
+}
+@media (max-width: 680px) {
+  header strong {
+    display: none;
+  }
+  header {
+    padding-right: 88px;
+  }
+  #radioToggle {
+    padding: 4px;
+  }
+  body:has(#run:not([hidden])) #radioToggle {
+    right: 3%;
+    top: 155px;
+  }
+}

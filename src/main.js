@@ -1,3 +1,5 @@
+import { mountRadio } from "./ui/Radio.js";
+import { Ghosts } from "./cars/Ghosts.js";
 import { conditions } from "./Conditions.js";
 import { curve } from "./world/Curve.js";
 import { configure, benchmark, preset } from "./ui/Settings.js";
@@ -98,6 +100,9 @@ const fire = [led(0x348aff, 8), led(0xff7623, 6)];
 for (let i = 0; i < 24; i++)
   mesh(flames, new T.OctahedronGeometry(0.05), fire[i % 2]);
 const party = new PartyManager(handle);
+const ghosts = new Ghosts(scene);
+mountRadio($);
+let sentAt = -Infinity;
 let car,
   mirror,
   player,
@@ -115,6 +120,7 @@ let car,
   transition = 0;
 const hud = new HUD(() => (dirty = true));
 const social = mountSocial(party, hud, career);
+hud.onIdentity = telemetry;
 hud.onStockReset = () => {
   social.refreshCrew();
   telemetry();
@@ -154,7 +160,8 @@ async function unlock(secret) {
     dirty = true;
     hud.tab = "Driver";
     hud.panel();
-    hud.show("Owner verified", true);
+    telemetry();
+    hud.show("Owner controls enabled", true);
   } else if (secret) hud.show("Invalid owner passcode", true);
 }
 const url = new URL(location.href);
@@ -190,6 +197,7 @@ function rebuild() {
   headlights.color.set(lights[lamp]);
   car = build(hud.spec, {
     ...hud.tune,
+    plate: hud.activePlate,
     beam: lights[lamp],
     persona: career.persona,
   });
@@ -241,6 +249,8 @@ function resize() {
 }
 window.onresize = resize;
 function garage() {
+  ghosts.clear();
+  party.positions.clear();
   if (mode === "run") career.complete(false);
   if (career.banned && party.peer) party.leave();
   resolution = graphics.scale;
@@ -346,6 +356,7 @@ function start(data) {
 function finish(timed = false) {
   if (mode !== "run") return;
   mode = "results";
+  ghosts.clear();
   $("count").textContent = "";
   combo.bank();
   career.complete(timed && clean && !party.peer && player.d >= 1000);
@@ -452,7 +463,7 @@ function handle(type, v) {
 }
 function feed(msg) {
   party.feed(
-    $("nick").value + " [" + hud.spec.id + " • " + hud.tune.plate + "] " + msg,
+    $("nick").value + " [" + hud.spec.id + " • " + hud.activePlate + "] " + msg,
   );
 }
 function telemetry() {
@@ -460,10 +471,16 @@ function telemetry() {
   party.stats({
     crew: career.crew,
     live: combo?.chain || 0,
-    owner: !!hud.owner,
+    owner: !!hud.owner && hud.badge,
+    active: !!hud.owner && career.full,
+    look: {
+      ...hud.tune,
+      i: hud.i,
+      beam: lights[career.access["light" + hud.tune.lamp] ? hud.tune.lamp : 0],
+    },
     name: $("nick").value,
     model: hud.spec.make + " " + hud.spec.id,
-    plate: hud.tune.plate,
+    plate: hud.plate,
     mph: Math.round((player?.v || 0) * 2.23694),
     mult,
     score: combo?.total || 0,
@@ -480,6 +497,8 @@ function telemetry() {
   });
   if (party.host && party.peer && mode === "garage")
     party.send("settings", settings());
+  hud.assignPlate(party.people.get(party.id), !!party.peer);
+  if (dirty && mode === "run") rebuild();
   hud.board(
     party.people,
     party.peer && (mode === "garage" ? +$("team").value : party.team),
@@ -540,6 +559,7 @@ if (invite) {
   $("lobby").showModal();
 }
 window.onkeydown = (e) => {
+  if (e.target === $("mediaURL")) return;
   if (e.repeat) return;
   if (e.target === $("text")) {
     if (e.code === "Escape") {
@@ -734,6 +754,22 @@ function drive(dt) {
   camera.quaternion.slerp(old, 1 - mix);
   camera.fov += ((cockpit ? 71 : 57) + p.v * 0.226 - camera.fov) * damp;
   camera.updateProjectionMatrix();
+  if (party.peer) {
+    if (performance.now() - sentAt >= 48) {
+      sentAt = performance.now();
+      party.move({
+        x: p.x,
+        d: p.d,
+        speed: p.v,
+        yaw: p.yaw,
+        roll,
+        pitch,
+        brake: keys.KeyS || keys.ArrowDown,
+        beam: p.beam,
+      });
+    }
+    ghosts.update(party, world, p, camera, dt);
+  }
   hud.tick(p, combo, remaining);
 }
 let testStart,

@@ -1,3 +1,4 @@
+import { ownerPin } from "../config.js";
 import { publicKey } from "./key.js";
 const encode = (s) => new TextEncoder().encode(s);
 const bytes = (s) =>
@@ -35,6 +36,18 @@ async function sign(k, message) {
 }
 export async function authenticate(secret) {
   try {
+    if (ownerPin && secret === ownerPin) {
+      if (localStorage.getItem("shift-owner")) await authenticate(null);
+      sessionStorage.setItem("shift-pin", "active");
+      return true;
+    }
+    if (
+      ownerPin &&
+      !secret &&
+      sessionStorage.getItem("shift-pin") === "active" &&
+      !localStorage.getItem("shift-owner")
+    )
+      return true;
     const saved = JSON.parse(localStorage.getItem("shift-owner") || "null");
     if (!secret && !saved) return false;
     const candidate = await crypto.subtle.importKey(

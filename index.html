@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#080c18" />
@@ -35,7 +34,7 @@
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
-        <button id="version">v3.1</button>
+        <button id="version">v3.2</button>
         <div id="cars"></div>
         <div class="setup">
           <label
@@ -76,6 +75,31 @@
         </div>
       </footer>
     </main>
+    <div id="ghosts"></div>
+    <button id="radioToggle" aria-expanded="false" aria-controls="radio">
+      ♫ Radio
+    </button>
+    <section class="glass" id="radio" hidden>
+      <div class="row">
+        <small>FM　/　NIGHT SHIFT</small><button id="stopRadio">Stop</button
+        ><button id="minimize" aria-label="Minimize radio">−</button>
+      </div>
+      <form id="station" class="row">
+        <input
+          type="url"
+          id="mediaURL"
+          aria-label="Music link"
+          placeholder="Spotify, SoundCloud or YouTube"
+          required
+        /><button>Load</button>
+      </form>
+      <div class="row">
+        <button id="lofi">Lo-fi beats</button
+        ><button id="nightDrive">Night drive</button>
+      </div>
+      <div id="radioError" role="status"></div>
+      <div id="player"></div>
+    </section>
     <section id="run" hidden>
       <div id="board" class="glass"></div>
       <button id="ability"></button>
@@ -221,6 +245,7 @@
         </div>
         <button id="leave">Leave party</button>
       </div>
+      <p id="duplicate" role="status"></p>
       <p id="message"></p>
     </dialog>
     <dialog id="results" class="glass">

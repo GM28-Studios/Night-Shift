@@ -1,4 +1,4 @@
-# Slipstream • Night Shift v3.1
+# Slipstream • Night Shift v3.2
 
 A keyboard-driven, four- and five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
 
@@ -56,7 +56,7 @@ The game targets desktop keyboards. It does not include touch pedals, gamepad co
 - **Body** adjusts the carbon hood, splitter and canards, spoiler, window transmission, plate and banner. Plate text is limited to eight characters. The banner supports 22 characters and suggested phrases.
 - **Wheels** adjusts rim style, caliper color, vertical body offset and camber. Tire centers compensate for camber.
 - **Tune** offers three permanent stages per car and category. Each track costs 300, 700 and 1,400 coins in order. Engine & Turbo adds 3% maximum speed and 4.5% acceleration per stage. Suspension & Tires improves steering and grip. Transmission & Aero shortens shifts by 45 ms per stage and settles lateral motion faster at speed.
-- **Driver** selects a persona. The Surgeon smooths steering and allows 0.55 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Scroll down in Driver to choose one of five visor finishes, a helmet shell and accent color. All helmet finishes are free.
+- **Driver** selects a persona. The Surgeon smooths steering and allows 0.55 m near misses. Adrenaline Junkie adds an extra multiplier level per award. Night Owl multiplies Midnight rewards by another 1.25. Scroll down in Driver to choose one of twelve visor finishes, a helmet shell and accent color. All helmet finishes are free.
 - **Paint → Headlights & DRLs** unlocks account-wide colors for 100–400 coins. Each car retains its own choice.
 
 ## Career and Midnight Protocol
@@ -71,13 +71,13 @@ Party crashes and leaving a timed party via Esc each add one heat. At 3 heat the
 
 ## Owner verification
 
-In **Driver → Owner Panel**, choose **Reset Save / Back to Stock** and click again within eight seconds to confirm. This clears career progress, custom builds, profile name and crew, then opens the stock BMW with only the three starter cars available. The owner credential and graphics preferences stay saved. Standard progression stays active across reloads until you choose **Enable full unlocks**.
+In **Driver → Owner Panel**, choose **Reset Save / Back to Stock** and click again within eight seconds to confirm. This clears career progress, custom builds, profile name and crew, then opens the stock BMW with only the three starter cars available. The owner credential and graphics preferences stay saved. Standard progression stays active across reloads until you choose **Owner Mode → Active**.
 
-Click **v3.1** five times and paste the private Ed25519 passcode. Alternatively append `?owner=` followed by the full passcode to the site URL once. Prefer the dialog since query strings can appear in server logs. The game removes the parameter and stores the credential with a signed proof in `shift-owner` on this browser. Clear that entry and reload to sign out. Use a browser with Web Crypto Ed25519 support. Verified owners start with temporary access to every vehicle, stage 3 in every category, all lighting, maps and abilities. Under Driver choose Use standard progression to return to the earned inventory or Enable full unlocks to restore access. Earned items remain saved separately. The Driver tab includes owner buttons for 10,000 test coins and recharge reset.
+Tap **v3.2** five times and enter **7777**, or open the game with `?owner=7777`. The game removes this parameter and remembers activation for the tab session. In **Driver → Owner panel**, **Owner Mode** controls temporary full inventory, Stage 3 upgrades and testing tools. Turning it off restores earned progression. **Show [OWNER] Badge** independently controls the Garage, leaderboard, floating labels and new chat messages. Hiding the badge does not erase chat history. The host still processes priority claims.
 
-The private README supplied separately holds the exact initial key. Keep it outside the published repository. The game embeds only the public key. PeerJS relays signatures bound to the room, peer ID, name and plate. Other clients verify them locally. This badge proves possession of a key. Local scores and purchases are editable by anyone controlling their own browser.
+**The published PIN is a developer shortcut anyone can use.** Treat badges as cosmetic. For private access set `ownerPin` to an empty string in `src/config.js` and rebuild. The original private Ed25519 credential still works via the footer. The game stores this credential in `shift-owner` on that browser. Clear it and close the tab to sign out. Never commit the private credential. The host checks signatures bound to the room, ID, name and requested plate. Active signed owners have the highest priority, followed by active PIN users, then standard players. Use trusted rooms. A modified client or host can misrepresent local data.
 
-To replace the passcode, run the following in the project root with Node. Store the printed value privately, commit the changed public key file, then rebuild. Existing badges require the new passcode after deployment.
+To rotate the private key, run the following in the project root with Node. Store the printed value privately, commit the changed public key file, then rebuild.
 
 ```sh
 node -e "const c=require('node:crypto'),fs=require('node:fs'),k=c.generateKeyPairSync('ed25519');fs.writeFileSync('src/network/key.js','export const publicKey='+JSON.stringify(k.publicKey.export({format:'jwk'}).x));console.log(k.privateKey.export({format:'der',type:'pkcs8'}).toString('base64url'))"
@@ -85,7 +85,39 @@ node -e "const c=require('node:crypto'),fs=require('node:fs'),k=c.generateKeyPai
 
 The game saves the selected car, driver name and one setup per vehicle under the localStorage key `nightshift-v1`. Builds stay in the current browser and origin. If storage is unavailable the studio shows SESSION ONLY. Clearing that key restores defaults on reload.
 
-### Vehicle baselines
+## Plates and verification
+
+Open **Body → License plate**. Enter up to eight characters including punctuation, symbols and numbers. Room comparisons use normalized uppercase text. Blank plates fall back to SHIFT. The host allocates one plate per player, preserving first claim at equal priority. Conflicts get a temporary suffix like SHIFT-2 on the car, leaderboard and nameplate. The original save is unchanged. Edit the plate or leave the room to release a claim. **1 OF 1 VERIFIED · ROOM** applies only to the active lobby.
+
+### Optional Firebase registry
+
+Leave `plateEndpoint` empty for normal offline and PeerJS use. To enable global reservations, set it in `src/config.js` to your Firebase Realtime Database HTTPS root URL without a trailing path or .json, then rebuild and deploy. Use a dedicated database with create-only rules such as these for a small trusted group.
+
+```json
+{
+  "rules": {
+    "plates": {
+      "$plate": {
+        ".read": true,
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "$plate.matches(/^[0-9a-f]{2,64}$/) && newData.isString() && newData.val().length === 36"
+      }
+    }
+  }
+}
+```
+
+Choose **Claim globally** to reserve the displayed plate. This explicit step prevents every keystroke from creating an irreversible reservation. The client reads the UTF-8 hex plate key under /plates and uses a [conditional Firebase PUT](https://firebase.google.com/docs/reference/rest/database) with If-Match null_etag for new entries. Success displays **1 OF 1 VERIFIED · GLOBAL**. Press the same button after reload to recheck. Failed connections leave room enforcement available. A taken reservation cannot receive global verification. Players can still drive under unverified names.
+
+Reservations persist until deleted by a database administrator. Clearing browser data loses the local claim ID. This lightweight registry stores a readable random browser ID and supports one record per plate, without verified identities or protection against automated claims. Use authenticated server rules and rate limits for a public service. Keep admin credentials out of the browser.
+
+## Radio
+
+Choose **♫ Radio** in the Garage or on the highway. Load a full Spotify track, album or playlist link, a public SoundCloud track or set URL, or a YouTube video or playlist. The presets open [Lo-fi Beats](https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn) and [Synthwave Night Drive](https://open.spotify.com/playlist/0iAeUtwINlqfjwAyQ4ykur). The minus button collapses the dock without unloading the player. **Stop** removes it. Click the game to regain steering focus after interacting with a player.
+
+Media loads only on request, contacts the chosen provider and requires internet. Playback depends on provider permissions, sign-in and autoplay policy. You may need to press Play. YouTube may require the hosted HTTPS page for a valid referrer. Music stays local to the listener and uses the provider's volume control.
+
+## Vehicle baselines
 
 These are gameplay targets. Each car uses a simplified acceleration curve and six virtual shift bands. Engine profiles are synthesized. Geometry and steering are stylized approximations. Trim, model year and optional equipment matter when comparing these numbers with road cars.
 
@@ -102,7 +134,7 @@ These are gameplay targets. Each car uses a simplified acceleration curve and si
 
 ### Road conditions and handling
 
-Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.1 on every device in the party.
+Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.2 on every device in the party.
 
 | Condition | Run XP and coins | Handling |
 | --- | --- | --- |
@@ -145,10 +177,10 @@ Free-for-all ranks individual session points. Team Co-Op adds all live multiplie
 1. Everyone opens the same deployed version. The host clicks **Party**, chooses a driver name, then clicks **Create party**.
 2. Share the four-character room code privately or use **Copy invite**. Friends can open the invite, confirm their name and click **Join party**. They can also enter the code manually in Party.
 3. Check the crew list. The host counts toward the four seats. Close the dialog to customize cars. The host chooses route, traffic and 1, 2, 3, 5, 10 or 15 minutes or Endless.
-4. The host clicks **Start party** once all drivers are connected. Everyone gets a countdown. Players never render or collide with one another. F requests are relayed to the room and affect the same traffic row.
+4. The host clicks **Start party** once all drivers are connected. Everyone gets a countdown. Other drivers appear as non-colliding ghosts in both modes. F requests are relayed to the room and affect the same traffic row.
 5. Timed runs finish automatically. The host can end the session with Esc and select **Return to garage** after the podium. Use **Leave party** in the lobby to return to solo.
 
-PeerJS uses its public signaling service for connection setup. No application server is deployed to Pages. After connection the host distributes telemetry and events over reliable WebRTC data channels. Driver name, model, plate, speed, multiplier, banked score and status are shared. The room code is an invitation, with optional owner verification. Use trusted participants. The host must stay connected. There is no host migration, persistent leaderboard or server-side score validation.
+PeerJS uses its public signaling service for connection setup. No application server is deployed to Pages. After connection the host distributes telemetry and events over reliable WebRTC data channels. Drivers share their name, crew, customization, plate, status and score. Motion packets carry road distance, lateral offset, speed, yaw, roll, pitch, brakes and high beams up to about 20 times per second. Ghosts use the same curve and bank as the highway. Brief speed prediction and smoothing absorb jitter. Stale ghosts disappear after 1.6 seconds. Remote cars have no hitboxes and cannot trigger stunts. The renderer limits range, skips extra point lights and cabin detail, and frees ghost resources on departure or return to the Garage. The room code is an invitation, with optional owner verification. Use trusted participants. The host must stay connected. There is no host migration, persistent leaderboard or server-side score validation.
 
 The shared start timestamp uses a round-trip clock estimate. Traffic is sampled from a seed, row, lane pair and elapsed time, independently of each driver's distance. Rows translate at 23 m/s. Adjacent lane pairs bound lane changes. Flash orders are timestamped by the host. Latency and background tabs can temporarily affect synchronization. The live board refreshes five times per second. Give final scores a moment to reach the host.
 
@@ -202,7 +234,12 @@ Vite uses a relative base so project subpaths work. Keep generated assets togeth
 | src/scoring/ComboSystem.js | Multiplier, chain, timeout, awards and banking |
 | src/audio/SoundEngine.js | Oscillators, filtered noise, shift pops, flutter and pass-bys |
 | src/ui/HUD.js | Studio inputs, saved builds, crew, telemetry and feedback |
-| tests/game.test.js | Node regression suite |
+| src/config.js | Optional database root and session PIN |
+| src/cars/Ghosts.js | Remote car lifetime, fading and floating labels |
+| src/network/Motion.js | Cosmetic validation, pose sampling and smoothing |
+| src/network/PlateRegistry.js | Host allocation and optional Firebase reservations |
+| src/ui/Radio.js | Supported music links and embed controls |
+| tests/*.test.js | Node regression suite |
 | public/THIRD_PARTY.txt | Bundled dependency notices |
 
 Coordinates use right-handed Y-up space. Forward is negative Z. The player stays near Z = 0 while the road and traffic move relative to cumulative distance. A mirrored car under a translucent floor creates the showroom reflection. Asphalt uses procedural roughness, local lights and textured additive highlights. Shared resources live as long as their pool or scene. Swapping cars detaches the mirror and disposes the original resources once. Highway scenery is released on garage return.

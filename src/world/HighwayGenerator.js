@@ -629,6 +629,10 @@ export class HighwayGenerator {
     this.fixture.emissiveIntensity = 4 + this.dark * 4;
     for (const lamp of this.lamps) lamp.intensity = 85 + this.dark * 32;
   }
+  pose(distance, remote) {
+    const z = distance - remote.d;
+    return { ...curve(distance, z, remote.x), z };
+  }
   update(d, t, cars, x, fire) {
     if (this.beacon) this.beacon.emissiveIntensity = t % 1.4 < 0.34 ? 12 : 0.2;
     this.phase.value = d / 110;

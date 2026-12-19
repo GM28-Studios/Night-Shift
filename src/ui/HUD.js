@@ -1,3 +1,6 @@
+import { visors } from "../cars/CarBuilder.js";
+import { plateText, globalClaim } from "../network/PlateRegistry.js";
+import { plateEndpoint } from "../config.js";
 import { rank, stacked } from "../network/Session.js";
 import { roster } from "../physics/VehiclePhysics.js";
 import {
@@ -74,11 +77,7 @@ const panels = {
   ],
   Tune: [],
   Driver: [
-    [
-      "visor",
-      "Helmet visor",
-      ["Iridescent Rainbow", "Dark Smoke", "Gold Mirror", "Neon Cyan", "Clear"],
-    ],
+    ["visor", "Helmet visor", visors.map(([name]) => name)],
     [
       "shell",
       "Helmet shell",
@@ -90,6 +89,10 @@ const panels = {
 export class HUD {
   constructor(change) {
     this.change = change;
+    this.badge = true;
+    try {
+      this.badge = sessionStorage.getItem("shift-badge") !== "hidden";
+    } catch {}
     let data;
     try {
       data = JSON.parse(localStorage.getItem(GARAGE_SAVE_KEY));
@@ -128,12 +131,63 @@ export class HUD {
   resetStock() {
     career.resetStock();
     this.builds = roster.map(defaults);
+    this.assignment = null;
+    this.claim = null;
     this.plate = this.builds[0].plate;
     $("nick").value = stockName();
     if (!$("route").disabled) $("route").value = "0";
     this.select(0);
     this.onStockReset?.();
     this.show("Stock save restored", true);
+  }
+  get activePlate() {
+    return this.assignment || plateText(this.plate);
+  }
+  assignPlate(row, party) {
+    const requested = plateText(this.plate);
+    const next = party
+      ? row?.requested === requested
+        ? row.plate
+        : this.assignment
+      : null;
+    const message =
+      row?.requested === requested && next && next !== requested
+        ? "Plate [" + requested + "] is already claimed in this lobby"
+        : "";
+    if (message && message !== $("duplicate").textContent)
+      this.show(message, true);
+    $("duplicate").textContent = message;
+    if (this.assignment !== next) {
+      this.assignment = next;
+      this.change();
+      this.refresh();
+    }
+    this.waiting = party && row?.requested !== requested;
+    this.claimStatus();
+  }
+  claimStatus() {
+    const el = $("claimStatus");
+    if (!el) return;
+    const text = this.activePlate;
+    const status = this.claim?.text === text ? this.claim.status : null;
+    el.textContent =
+      text +
+      " · " +
+      (this.waiting
+        ? "Waiting for host"
+        : text !== plateText(this.plate)
+          ? "Temporary party plate"
+          : status === "verified"
+            ? "1 OF 1 VERIFIED · GLOBAL"
+            : status === "taken"
+              ? "Globally claimed by another driver"
+              : status === "pending"
+                ? "Checking registry…"
+                : status === "offline"
+                  ? "Registry unavailable · local only"
+                  : this.assignment
+                    ? "1 OF 1 VERIFIED · ROOM"
+                    : "Local plate");
   }
   get spec() {
     return roster[this.i];
@@ -187,9 +241,9 @@ export class HUD {
       ? "[" + c.crew.tag + "] " + $("nick").value
       : "";
     $("crewBadge").style.color = c.crew?.color || "";
-    $("identity").hidden = !this.owner;
+    $("identity").hidden = !this.owner || !this.badge;
     $("identity").textContent =
-      "♛ [OWNER] " + $("nick").value + " • " + this.tune.plate;
+      "♛ [OWNER] " + $("nick").value + " • " + this.activePlate;
     for (const [j, b] of [...$("cars").children].entries()) {
       b.textContent = roster[j].make + " " + roster[j].id;
       el("small", c.access["car" + j] ? "OWNED" : prices[j] + " C", b);
@@ -298,22 +352,61 @@ export class HUD {
       el("p", "N · Midnight for 30s · 1.5× rewards · 90s recharge", panel);
       if (this.owner) {
         el("label", "Owner panel", panel);
-        button(
-          c.full ? "Use standard progression" : "Enable full unlocks",
-          () => {
-            c.full = !c.full;
-            c.standardProgression = !c.full;
+        const toggle = (title, enabled, action) => {
+          const label = el("label", title, panel);
+          label.className = "ownerControl";
+          const check = document.createElement("input");
+          check.type = "checkbox";
+          check.setAttribute("role", "switch");
+          check.checked = enabled;
+          label.prepend(check);
+          check.onchange = () => {
+            const scroller = document.querySelector("aside"),
+              scroll = scroller.scrollTop;
+            action(check.checked);
+            this.panel();
+            this.change();
+            this.onIdentity?.();
+            scroller.scrollTop = scroll;
+          };
+        };
+        toggle(
+          "Owner Mode · " + (c.full ? "Active" : "Disabled"),
+          c.full,
+          (on) => {
+            c.full = on;
+            c.standardProgression = !on;
             c.save();
+            if (!on && !c.access["car" + this.i]) this.select(0);
+            if (
+              !on &&
+              !$("route").disabled &&
+              +$("route").value >= 3 &&
+              !c.access["map" + $("route").value]
+            )
+              $("route").value = 0;
           },
         );
-        button("Grant 10,000 test coins", () => {
-          c.coins += 10000;
-          c.save();
-        });
-        button("Reset recharge", () => {
-          c.ready = c.end = 0;
-          c.save();
-        });
+        toggle(
+          "Show [OWNER] Badge · " + (this.badge ? "Visible" : "Hidden"),
+          this.badge,
+          (on) => {
+            this.badge = on;
+            try {
+              sessionStorage.setItem("shift-badge", on ? "visible" : "hidden");
+            } catch {}
+          },
+        );
+        if (c.full) {
+          button("Grant 10,000 test coins", () => {
+            c.coins += 10000;
+            c.save();
+          });
+          button("Reset recharge", () => {
+            c.ready = c.end = 0;
+            c.save();
+          });
+        }
         const resetLabel = "Reset Save / Back to Stock";
         const reset = el("button", resetLabel, panel);
         reset.className = "purchase";
@@ -386,7 +479,28 @@ export class HUD {
         a.max = type;
         out.value = t[key];
       }
-      if (type === "text") a.maxLength = extra;
+      if (type === "text" && key !== "plate") a.maxLength = extra;
+      if (key === "plate") {
+        el("small", "", panel).id = "claimStatus";
+        this.claimStatus();
+        if (plateEndpoint) {
+          const claim = el("button", "Claim globally", panel);
+          claim.className = "purchase";
+          claim.onclick = async () => {
+            const text = this.activePlate;
+            if (text !== plateText(this.plate))
+              return this.show("Choose a unique party plate first", true);
+            const record = (this.claim = { text, status: "pending" });
+            this.claimStatus();
+            try {
+              record.status = await globalClaim(text);
+            } catch {
+              record.status = "offline";
+            }
+            this.claimStatus();
+          };
+        }
+      }
       if (key === "banner") {
         const list = el("datalist", "", panel);
         list.id = "decals";
@@ -401,7 +515,9 @@ export class HUD {
       a.oninput = () => {
         t[key] = check ? a.checked : range || select ? +a.value : a.value;
         if (key === "plate") {
-          this.plate = t.plate;
+          a.value = Array.from(a.value).slice(0, 8).join("");
+          this.plate = t.plate = a.value;
+          this.claimStatus();
           for (const build of this.builds) build.plate = this.plate;
         }
         if (range) out.value = t[key];

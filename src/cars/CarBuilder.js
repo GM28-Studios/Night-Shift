@@ -1,6 +1,20 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+export const visors = [
+  ["Iridescent Oil-Slick", 0x75aaff],
+  ["Midnight Blackout", 0x101424],
+  ["24K Gold Mirror", 0xffbf39],
+  ["Neon Cyan", 0x14faff],
+  ["Clear OEM", 0xffffff],
+  ["Light Smoke", 0x8993a8],
+  ["Ruby Crimson Chrome", 0xf21947],
+  ["Ice Blue Iridium", 0x83cfff],
+  ["Emerald Green Mirror", 0x04ef91],
+  ["Sunset Rose Gold", 0xff926b],
+  ["Electric Violet", 0xa938ff],
+  ["Cyber Yellow", 0xf2ff00],
+];
 export const mat = (color, metalness = 0.25, roughness = 0.38, extra = {}) =>
   new T.MeshStandardMaterial({
     color,
@@ -722,13 +736,14 @@ export function build(s, t) {
     helmet.map.repeat.set(24, 12);
   }
   const visor = new T.MeshPhysicalMaterial({
-    color: [0x75aaff, 0x121622, 0xffbf39, 0x14faff, 0xffffff][t.visor ?? 1],
-    iridescence: t.visor === 0 ? 1 : 0,
+    color: visors[t.visor]?.[1] ?? visors[1][1],
+    iridescence: t.visor === 0 ? 1 : t.visor === 7 ? 0.62 : 0,
     metalness: t.visor === 4 ? 0 : 0.72,
     roughness: 0.1,
-    transparent: t.visor === 4,
-    opacity: t.visor === 4 ? 0.32 : 1,
-    emissive: t.visor === 3 ? 0x00dafa : 0,
+    transparent: [4, 5].includes(t.visor),
+    opacity: t.visor === 4 ? 0.32 : t.visor === 5 ? 0.62 : 1,
+    emissive: t.visor === 3 ? 0x00dafa : t.visor >= 6 ? visors[t.visor][1] : 0,
+    emissiveIntensity: t.visor === 3 ? 1 : 0.18,
     side: T.DoubleSide,
   });
   mesh(
@@ -746,6 +761,7 @@ export function build(s, t) {
     wheels,
     pipes,
     red,
+    white,
     cabin,
     belt,
     body,
