@@ -26,7 +26,7 @@ export const mat = (color, metalness = 0.25, roughness = 0.38, extra = {}) =>
     ...extra,
   });
 
-export const led = (color, intensity = 4) =>
+export const led = (color, intensity = 20) =>
   mat(color, 0, 0.4, { emissive: color, emissiveIntensity: intensity });
 
 export function mesh(parent, g, m, x = 0, y = 0, z = 0) {
