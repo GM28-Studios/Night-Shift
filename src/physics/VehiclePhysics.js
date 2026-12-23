@@ -116,15 +116,15 @@ export const roster = [
   [
     "Lamborghini",
     "Huracán EVO",
-    "EVO",
-    "V10",
-    640,
-    202,
+    "EVO ALA",
+    "Twin-Turbo V10 + ALA",
+    850,
+    225,
     4.52,
     1.93,
     1.16,
-    10.7,
-    1.09,
+    12.2,
+    1.35,
     "#39ff14",
   ],
 ].map(
@@ -222,6 +222,7 @@ export class VehiclePhysics {
       immune: 0,
       beam: 0,
       yaw: 0,
+      airbrake: 0,
     });
   }
   bump({ lateral, kick, push }, sign) {
@@ -245,9 +246,10 @@ export class VehiclePhysics {
   }
   step(dt, k) {
     const { spec: s, tune: t } = this;
+    const isEvo = s.i === 9;
     this.immune = Math.max(0, this.immune - dt);
     this.beam = Math.max(0, this.beam - dt);
-    const [engine, suspension, aero, brakes = 0] = t.stages || [0, 0, 0];
+    const [engine, suspension, aero, brakes = 0] = t.stages ||;
     this.nitro = Math.max(0, (this.nitro || 0) - dt);
     this.recharge = Math.max(0, (this.recharge || 0) - dt);
     this.shift = Math.max(0, (this.shift || 0) - dt);
@@ -255,16 +257,24 @@ export class VehiclePhysics {
       max = s.mph * 0.44704 * (1 + engine * 0.03) * (this.nitro ? 1.14 : 1);
     const throttle = +!!(k.KeyW || k.ArrowUp),
       brake = k.KeyS || k.ArrowDown;
+    // Exclusive ALA Active Airbrake state (0 = flat DRS on straights, 1 = deployed airbrake)
+    this.airbrake +=
+      ((isEvo && brake && this.v > 8 ? 1 : 0) - (this.airbrake || 0)) *
+      -Math.expm1(-18 * dt);
     this.heat = Math.max(
       0,
       Math.min(
         1,
         this.heat +
-          dt * (brake && this.v > 10 ? 0.18 / (1 + brakes * 0.2) : -0.24),
+          dt *
+            (brake && this.v > 10
+              ? (isEvo ? 0.11 : 0.18) / (1 + brakes * 0.2)
+              : -0.24),
       ),
     );
     const stopping =
       17 *
+      (isEvo ? 1.25 : 1) *
       (1 + brakes * (0.045 + 0.025 * Math.min(1, this.v / 65))) *
       (1 - (this.heat * 0.19) / (1 + brakes * 0.35));
     this.v = Math.min(
@@ -309,7 +319,9 @@ export class VehiclePhysics {
       Math.min(0.5 * this.v, lock) *
       Math.sqrt(s.grip * slide) *
       (1 - (1 - traction) * 0.32 * Math.abs(this.steering));
-    const settling = steer ? 1 : 1 + (aero * 0.12 * this.v) / max;
+    const settling = steer
+      ? 1
+      : 1 + ((aero + (isEvo ? 2 : 0)) * 0.12 * this.v) / max;
     // Steering input recenters quickly even when the tires still carry lateral speed.
     const rate =
       (steer ? 48 / Math.sqrt(stiffness) : 28 * stiffness) *
