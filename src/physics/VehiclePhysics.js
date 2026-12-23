@@ -249,7 +249,7 @@ export class VehiclePhysics {
     const isEvo = s.i === 9;
     this.immune = Math.max(0, this.immune - dt);
     this.beam = Math.max(0, this.beam - dt);
-    const [engine, suspension, aero, brakes = 0] = t.stages ||;
+    const [engine, suspension, aero, brakes = 0] = t.stages || [0, 0, 0];
     this.nitro = Math.max(0, (this.nitro || 0) - dt);
     this.recharge = Math.max(0, (this.recharge || 0) - dt);
     this.shift = Math.max(0, (this.shift || 0) - dt);
