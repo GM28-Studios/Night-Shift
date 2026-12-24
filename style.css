@@ -1190,6 +1190,13 @@ body:has(#replay[open]) :is(#run, #feed, #ghosts, #radio, #radioToggle) {
   overflow: auto;
   pointer-events: auto;
 }
+#techDescription {
+  margin: 6px 0 0;
+  color: #bbc8dd;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
 #stats {
   margin: 10px 0 14px;
   font-size: 13px;

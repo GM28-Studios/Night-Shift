@@ -365,6 +365,9 @@ export class HUD {
     $("power").textContent = [s.engine, s.drive, s.tech]
       .filter(Boolean)
       .join(" · ");
+    const techDescription = $("techDescription");
+    techDescription.textContent = s.techDescription ?? "";
+    techDescription.hidden = !s.techDescription;
     $("inspectName").textContent = s.name;
     $("inspectMake").textContent = s.make + "   /   " + s.id;
     const key = [i, this.tune.swap, ...c.levels(i)].join("-");

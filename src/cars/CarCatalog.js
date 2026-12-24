@@ -193,6 +193,8 @@ export const roster = [
     wing: 1,
     voice: 9,
     tech: "ALA active wing",
+    techDescription:
+      "The rear wing flattens to help you go faster on straights and tilts up for more grip when braking or turning.",
   },
   {
     make: "Mercedes-AMG",
@@ -344,6 +346,8 @@ export const roster = [
     wing: 1,
     detail: "r8",
     tech: "Quattro launch & wet grip",
+    techDescription:
+      "All-wheel drive helps you pull away faster and gives you more grip on wet roads.",
     voice: 16,
     mid: true,
   },
@@ -367,6 +371,8 @@ export const roster = [
     wing: 1,
     detail: "spyder",
     tech: "Hybrid E-Boost & active wing",
+    techDescription:
+      "An electric motor helps you accelerate from low speeds, and the rear wing rises to help you stay steady when braking.",
     voice: 17,
     mid: true,
   },
@@ -390,6 +396,8 @@ export const roster = [
     wing: 0,
     detail: "huayra",
     tech: "Quad active aero flaps",
+    techDescription:
+      "Four flaps move on their own to help keep the car steady when braking or turning.",
     voice: 18,
     mid: true,
   },
@@ -413,6 +421,8 @@ export const roster = [
     wing: 1,
     detail: "p1",
     tech: "Active rear wing",
+    techDescription:
+      "The rear wing rises at speed and tilts up to help keep the car steady when braking.",
     voice: 19,
     mid: true,
   },
