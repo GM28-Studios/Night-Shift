@@ -71,7 +71,7 @@ test("All visor indices survive appearance synchronization and invalid cosmetics
   assert.equal(new Set(visors.map((v) => v[1])).size, 12);
   for (const [visor] of visors.entries())
     assert.equal(appearance({ visor }).visor, visor);
-  assert.equal(appearance({ i: 99 }).i, 9);
+  assert.equal(appearance({ i: 99 }).i, 10);
   assert.equal(appearance({ neon: "url(test)" }).neon, "#ffffff");
 });
 test("Radio allows official players only and strips query tracking", () => {

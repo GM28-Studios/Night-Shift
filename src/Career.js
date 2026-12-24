@@ -1,4 +1,5 @@
-export const prices = [0, 0, 3200, 2800, 1800, 2100, 0, 3500, 25000, 4200];
+import { prices } from "./cars/CarCatalog.js";
+export { prices };
 export const stages = [300, 700, 1400, 2500, 4200];
 export const lights = ["#bceaff", "#50ceff", "#ffcb36", "#ff1840", "#ad55ff"];
 export const catalog = {
@@ -17,6 +18,7 @@ const allItems = Object.fromEntries(
 );
 export const GARAGE_SAVE_KEY = "nightshift-v1";
 const stockCareer = () => ({
+  garageVersion: 2,
   coins: 0,
   xp: 0,
   level: 1,
@@ -40,6 +42,11 @@ export class Career {
     const initial = stockCareer();
     for (const key of Object.keys(initial))
       this[key] = saved?.[key] ?? initial[key];
+    if (saved && !saved.garageVersion) {
+      delete this.owned.car8;
+      delete this.upgrades[8];
+      this.save();
+    }
     for (const levels of Object.values(this.upgrades)) levels[3] ??= 0;
     Object.assign(this.owned, { car0: true, car1: true, car6: true });
     Object.defineProperty(this, "full", { value: false, writable: true });

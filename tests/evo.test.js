@@ -14,14 +14,10 @@ import { HistoryBuffer } from "../src/Replay.js";
 import { Box3 } from "three";
 
 const spec = vehicle({ i: 9 });
-test("EVO, Performante and Lab inventory use independent slots", () => {
+test("EVO and Performante inventory use independent slots", () => {
   assert.equal(spec.name, "Huracán EVO");
-  assert.equal(new Set(roster.map((car) => car.i)).size, 9);
+  assert.equal(new Set(roster.map((car) => car.i)).size, 11);
   assert.equal(vehicle({ i: 2 }).name, "Huracán Performante");
-  assert.equal(
-    vehicle({ i: 8, chassis: 0, motor: 1, title: "My Lab" }).name,
-    "My Lab",
-  );
   const c = new Career();
   c.coins = 4199;
   assert.equal(c.buy("car9"), false);
@@ -62,7 +58,7 @@ test("Wing eases to low drag and prioritizes downforce over nitrous", () => {
   stock.step(0.2, {});
   assert.equal(stock.lowDrag, false);
 });
-test("Wing pitch survives packet smoothing, custom builds, ride height and replay", () => {
+test("Wing pitch survives packet smoothing, custom paint, ride height and replay", () => {
   global.document = {
     createElement: () => ({
       getContext: () => ({

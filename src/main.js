@@ -1,3 +1,4 @@
+import { portraits } from "./ui/Thumbnails.js";
 import { Paddock, spin } from "./cars/Paddock.js";
 import { cluster, rearView } from "./ui/Instruments.js";
 import { Clipper, offlineCopy, unpack } from "./Replay.js";
@@ -125,7 +126,6 @@ else {
 for (const b of document.querySelectorAll(".offline")) b.onclick = offlineCopy;
 
 const preferences = steeringControls($);
-$("labOpen").onclick = () => $("cars").children[8].click();
 const sparks = new T.Group();
 scene.add(sparks);
 const amber = led(0xffac36, 6);
@@ -167,6 +167,94 @@ let car,
   pitch = 0,
   transition = 0;
 const hud = new HUD(() => (dirty = true));
+const tiles = portraits(renderer, scene.environment, hud, career);
+const keyLight = new T.SpotLight(0xe2f6ff, 0, 13, 0.65, 0.78);
+keyLight.position.set(2, 5, -2);
+showroom.add(keyLight);
+let sweep = null;
+const browsing = () => $("garage").classList.contains("browsing");
+hud.clickFX = () => audio.garage(false, graphics.volume);
+hud.enterBay = () => {
+  if (!browsing()) return;
+  if (parked) setParked(false);
+  audio.garage(true, graphics.volume);
+  sweep = {
+    time: performance.now(),
+    start: camera.position.clone(),
+    offset: { ...camera.view },
+    fov: camera.fov,
+  };
+  $("garage").classList.remove("browsing");
+  controls.enabled = false;
+};
+$("browse").onclick = () => {
+  sweep = null;
+  keyLight.intensity = 0;
+  $("garage").classList.add("browsing");
+  hud.refresh();
+  controls.enabled = false;
+  resize();
+};
+function garageView(w, h) {
+  if (parked) {
+    camera.setViewOffset(w, h, w * 0.19, 0, w, h);
+    camera.fov = Math.max(38, (2 * Math.atan((1.02 * h) / w) * 180) / Math.PI);
+  } else if (browsing()) galleryView();
+  else bayView(w, h);
+  camera.updateProjectionMatrix();
+}
+function galleryView() {
+  const { width, height, x, y } = $("viewport").getBoundingClientRect();
+  const h = innerHeight,
+    w = innerWidth;
+  camera.setViewOffset(
+    w,
+    h,
+    w / 2 - x - width / 2,
+    h / 2 - y - height / 2,
+    w,
+    h,
+  );
+  camera.fov =
+    (2 *
+      Math.atan(Math.max((h * 3.19) / width, (h * 1.68) / height) / 7.2) *
+      180) /
+    Math.PI;
+}
+function animateBay(now) {
+  if (parked) return;
+  if (browsing()) {
+    tiles.tick();
+    const a = now * 0.000208 + 2.33;
+    camera.position.set(6.87 * Math.sin(a), 2.69, 6.87 * Math.cos(a));
+    camera.lookAt(controls.target);
+  } else if (sweep) {
+    const u = Math.min(1, (now - sweep.time) / 930),
+      v = u * u * (3 - 2 * u),
+      a = sweep.start;
+    const from = Math.atan2(a.x, a.z),
+      angle =
+        from + Math.atan2(Math.sin(0.84 - from), Math.cos(0.84 - from)) * v;
+    const radius = Math.hypot(a.x, a.z) * (1 - v) + 5.96 * v;
+    camera.position.set(
+      radius * Math.sin(angle),
+      a.y * (1 - v) + 1.92 * v + 0.62 * Math.sin(v * Math.PI),
+      radius * Math.cos(angle),
+    );
+    camera.lookAt(controls.target);
+    const { offsetX, offsetY } = sweep.offset;
+    bayView(innerWidth, innerHeight);
+    camera.view.offsetX = offsetX * (1 - v) + camera.view.offsetX * v;
+    camera.view.offsetY = offsetY * (1 - v) + camera.view.offsetY * v;
+    camera.fov = sweep.fov * (1 - v) + camera.fov * v;
+    camera.updateProjectionMatrix();
+    keyLight.intensity = 48 * v;
+    if (u === 1) {
+      sweep = null;
+      controls.enabled = true;
+    }
+  } else controls.update();
+}
 const social = mountSocial(party, hud, career);
 hud.onIdentity = telemetry;
 hud.onStockReset = () => {
@@ -281,6 +369,21 @@ function rebuild() {
 let resolution = graphics.scale,
   frameCount = 0,
   frameSeconds = 0;
+function bayView(w, h) {
+  const narrow = w <= 680;
+  camera.setViewOffset(
+    w,
+    h,
+    narrow ? 0 : document.querySelector("aside").offsetWidth * 0.512,
+    narrow ? h * 0.17 : h * 0.027,
+    w,
+    h,
+  );
+  camera.fov = Math.max(
+    narrow ? 44 : 36,
+    (2 * Math.atan(((narrow ? 0.48 : 0.68) * h) / w) * 180) / Math.PI,
+  );
+}
 function resize() {
   const w = innerWidth,
     h = innerHeight;
@@ -298,18 +401,7 @@ function resize() {
   camera.aspect = w / h;
   camera.clearViewOffset();
   if (mode === "garage") {
-    const narrow = w <= 680;
-    camera.setViewOffset(
-      w,
-      h,
-      narrow ? 0 : document.querySelector("aside").offsetWidth * 0.512,
-      narrow ? h * 0.17 : h * 0.027,
-      w,
-      h,
-    );
-    camera.fov = narrow
-      ? Math.max(44, (2 * Math.atan((0.48 * h) / w) * 180) / Math.PI)
-      : Math.max(36, (2 * Math.atan((0.68 * h) / w) * 180) / Math.PI);
+    garageView(w, h);
   }
   camera.updateProjectionMatrix();
 }
@@ -345,7 +437,8 @@ function garage() {
   $("run").hidden = true;
   $("results").close();
   $("count").textContent = "";
-  controls.enabled = true;
+  sweep = null;
+  controls.enabled = !browsing();
   camera.position.set(5.12, 2.28, 4.91);
   controls.update();
   shadow.position.set(0, 0.019, 0);
@@ -431,7 +524,8 @@ function start(data) {
   combo.persona = career.persona;
   combo.reward = (value) =>
     career.award(value * conditions[data.condition].payout);
-  audio.start(hud.i, hud.tune.motor, hud.tune.swap, hud.tune.exhaust);
+  tiles.release();
+  audio.start(hud.i, hud.tune.swap, hud.tune.exhaust);
   $("mediaURL")?.blur();
   $("view").focus();
   if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
@@ -490,6 +584,7 @@ function sync() {
     "team",
   ])
     $(k).disabled = !party.host;
+  hud.refresh();
 }
 function handle(type, v) {
   switch (type) {
@@ -619,7 +714,7 @@ function telemetry() {
   );
   social.update(mode === "run");
   if (mode === "garage") {
-    setParked(!!party.peer && party.people.size > 1);
+    setParked(!!party.peer && party.people.size > 1 && $("lobby").open);
     if (parked) paddock.sync(party);
   }
 }
@@ -627,6 +722,11 @@ function telemetry() {
 function setParked(on) {
   if (parked === on) return;
   parked = on;
+  if (mode === "garage") {
+    sweep = null;
+    controls.enabled = !on && !browsing();
+    garageView(innerWidth, innerHeight);
+  }
   document.body.classList.toggle("inParty", on);
   if (!on) paddock.clear();
   camera.position.set(on ? 0 : 5.12, on ? 3.55 : 2.28, on ? 8.1 : 4.91);
@@ -638,7 +738,11 @@ hud.onSave = () => {
 };
 setInterval(telemetry, 200);
 
-$("party").onclick = () => $("lobby").showModal();
+$("party").onclick = () => {
+  $("lobby").showModal();
+  telemetry();
+};
+$("lobby").addEventListener("close", () => setParked(false));
 $("close").onclick = () => $("lobby").close();
 function connect(code) {
   if (career.banned) {
@@ -1114,7 +1218,7 @@ renderer.setAnimationLoop((now) => {
   last = now;
   if (mode === "garage") {
     if (dirty) rebuild();
-    controls.update();
+    animateBay(now);
     car.visible = mirror.visible = shadow.visible = !parked;
     if (parked) paddock.update(camera, now * 0.004);
     else spin(car, now * 0.004);

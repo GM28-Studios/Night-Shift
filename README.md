@@ -1,4 +1,4 @@
-# Slipstream • Night Shift v3.5
+# Slipstream • Night Shift v3.6
 
 A keyboard-driven, four- and five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Pick a car along the bottom. Drag the car view to orbit and scroll to zoom. Select a route, traffic density and session length, then click **Start solo**. Hold W during the countdown. The first vehicles are ahead of the start and will come into view as you gain speed.
+Open the URL printed by Vite. Pick a car in the gallery. Double-click to enter the bay. Drag the car view to orbit and scroll to zoom. Select a route, traffic density and session length, then click **Start solo**. Hold W during the countdown. The first vehicles are ahead of the start and will come into view as you gain speed.
 
 Solo uses no signaling service. After package installation the local development server and the production preview can run without internet. The source index.html needs Vite. Opening it as a local file will prevent module loading.
 
@@ -66,7 +66,7 @@ The game targets desktop keyboards. It does not include touch pedals, gamepad co
 
 ## Huracán EVO
 
-The last garage slot costs 4,200 coins. Owner Mode includes the EVO and all five upgrade stages. The Performante and Custom Build Lab retain separate saves. The EVO uses a 5.2 L naturally aspirated V10 with 631 hp and a 203 mph gameplay baseline. [Lamborghini’s EVO specifications](https://www.lamborghini.com/history/huracan-evo) describe the road car's suspended spoiler. Slipstream adds an arcade active wing.
+The EVO costs 4,200 coins. Owner Mode includes the EVO and all five upgrade stages. The EVO uses a 5.2 L naturally aspirated V10 with 631 hp and a 203 mph gameplay baseline. [Lamborghini’s EVO specifications](https://www.lamborghini.com/history/huracan-evo) describe the road car's suspended spoiler. Slipstream adds an arcade active wing.
 
 Press **G** or click the ALA badge for a four-second low-drag request. **Shift** also requests low drag and uses nitrous when available. A straight run above 60 m/s (about 134 mph) activates it automatically. The wing flattens, reducing drag and raising the speed cap by up to 3.5%. Sharp steering or braking takes priority, pitching the blade up for stability or air braking. The wing angle travels with party motion packets and is captured in instant replay. Factory exhaust uses the high titanium outlets. Select a different exhaust or engine under Body to override the factory setup.
 
@@ -81,13 +81,19 @@ Press **G** or click the ALA badge for a four-second low-drag request. **Shift**
 
 ### Engines, exhaust and vinyl
 
-Open Body for swaps, exhaust and clean glass. The exposed blower selects the supercharged V8 and adds a chrome intake, headers and spinning butterflies. Selecting another engine removes it. Factory settings restore the original or Lab engine and exhaust layout. A swap uses the donor engine sound and power and blends acceleration and top speed with the chassis. Exhaust selection changes tip geometry, resonance and pop cadence. Clean Glass hides the banner and keeps your text for later.
+Open Body for swaps, exhaust and clean glass. The exposed blower selects the supercharged V8 and adds a chrome intake, headers and spinning butterflies. Selecting another engine removes it. Factory settings restore the original engine and exhaust layout. A swap uses the donor engine sound and power and blends acceleration and top speed with the chassis. Exhaust selection changes tip geometry, resonance and pop cadence. Clean Glass hides the banner and keeps your text for later.
 
-Paint offers center stripes, side flames, Japanese street graphics, a two-tone split and geometric camouflage. Select a decal color independently of body paint. These settings also apply to the Lab slot.
+Paint offers center stripes, side flames, Japanese street graphics, a two-tone split and geometric camouflage. Select a decal color independently of body paint.
 
-### Custom Build Lab
+### Car gallery
 
-Click **Build Lab** in the studio to unlock a ninth slot for 25,000 coins. Owner Mode grants access while active. Name your car and choose its chassis, fascia, hood and roof, rear layout and engine voice. The chassis supplies dimensions and grip. Acceleration and maximum speed average the chassis and engine profiles. The rear layout controls the wing. Reopen the slot to revise it. Changes save automatically, including separate paint, wheel settings and upgrades. Room members receive the name and recipe.
+Use All Cars, Owned, Supercars, JDM / Euro or Muscle to filter the 11-car roster. Click a tile to inspect a rotating preview. Double-click it or press Enter Garage / Customize to move into the interactive bay. Click Gallery to return. The level and coins button opens Driver settings directly. Previewing a locked model is free. Buy it with the inspector button, then use Drive / Select to launch with the current route settings. Only the host starts a party run.
+
+The Mazda RX-7 Spirit R costs 2,300 coins and features raised projector pods, a carbon wing and a high-revving rotary profile. The Mercedes-AMG GT Black Series costs 4,600 coins and has vertical grille slats, a vented carbon hood, twin wing planes and a flat-plane V8 profile. The first v3.6 load retires the previous slot 8 inventory, parts and upgrades without transferring them to the Mazda or changing coin balances. Slot 9 remains the EVO.
+
+Figures are game values. Speed shows the engine-adjusted cap before boost or active aero. The 0–60 time uses a dry standing start with current gearing and shift delays. Handling shows the suspension-adjusted grip coefficient. Braking is initial dry deceleration at 65 m/s. Open Tune to buy stages and return to the gallery to compare. The gallery renders one uncached thumbnail per frame using the existing WebGL context. Garage effects follow master volume.
+
+To extend the roster, append an entry to src/cars/CarCatalog.js. Keep existing indices stable, choose an existing voice and set detail to a new key in the details table of src/cars/CarBuilder.js. That function receives one side of the shared body at a time. Prices, filters, stage tracks, owner access, thumbnails and multiplayer bounds follow the catalog.
 
 ### Driving controls
 
@@ -105,9 +111,9 @@ Party crashes and leaving a timed party via End run each add one heat. At 3 heat
 
 ## Owner verification
 
-In **Driver → Owner Panel**, choose **Reset Save / Back to Stock** and click again within eight seconds to confirm. This clears career progress, custom builds, profile name and crew, then opens the stock BMW with only the three starter cars available. The owner credential and graphics preferences stay saved. Standard progression stays active across reloads until you choose **Owner Mode → Active**.
+In **Driver → Owner Panel**, choose **Reset Save / Back to Stock** and click again within eight seconds to confirm. This clears career progress, saved paint and parts, profile name and crew, then opens the stock BMW with only the three starter cars available. The owner credential and graphics preferences stay saved. Standard progression stays active across reloads until you choose **Owner Mode → Active**.
 
-Tap **v3.5** five times and enter the owner PIN configured in `src/config.js`, or use the `owner` URL parameter with that PIN. The game removes this parameter and remembers activation for the tab session. In **Driver → Owner panel**, **Owner Mode** controls temporary full inventory, Stage 5 upgrades and testing tools. Turning it off restores earned progression. **Show [OWNER] Badge** independently controls the Garage, leaderboard, floating labels and new chat messages. Hiding the badge does not erase chat history. The host still processes priority claims.
+Tap **v3.6** five times and enter the owner PIN configured in `src/config.js`, or use the `owner` URL parameter with that PIN. The game removes this parameter and remembers activation for the tab session. In **Driver → Owner panel**, **Owner Mode** controls temporary full inventory, Stage 5 upgrades and testing tools. Turning it off restores earned progression. **Show [OWNER] Badge** independently controls the Garage, leaderboard, floating labels and new chat messages. Hiding the badge does not erase chat history. The host still processes priority claims.
 
 **The published PIN is a developer shortcut anyone can use.** Treat badges as cosmetic. For private access set `ownerPin` to an empty string in `src/config.js` and rebuild. The original private Ed25519 credential still works via the footer. The game stores this credential in `shift-owner` on that browser. Clear it and close the tab to sign out. Never commit the private credential. The host checks signatures bound to the room, ID, name and requested plate. Active signed owners have the highest priority, followed by active PIN users, then standard players. Use trusted rooms. A modified client or host can misrepresent local data.
 
@@ -169,7 +175,7 @@ These are gameplay targets. Each car uses a simplified acceleration curve and si
 
 ### Road conditions and handling
 
-Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.5 on every device in the party.
+Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.6 on every device in the party.
 
 | Condition | Run XP and coins | Handling |
 | --- | --- | --- |
@@ -209,7 +215,7 @@ Free-for-all ranks individual session points. Team Co-Op adds all live multiplie
 
 ## Party showroom
 
-With two to four drivers connected, the Garage parks each customized car on a separate pad with crew, visible owner badge, driver name and assigned plate. The host occupies a central spot. Close the lobby panel to orbit the lineup. Saved changes trigger updates immediately, with a 30-second refresh for idle builds. Use v3.5 across the room.
+With two to four drivers connected, the Garage parks each customized car on a separate pad with crew, visible owner badge, driver name and assigned plate. The host occupies a central spot. Close the lobby panel to inspect your own car again. Saved changes trigger updates immediately, with a 30-second refresh for idle builds. Use v3.6 across the room.
 
 ## Host and join
 
@@ -235,7 +241,7 @@ npm run preview
 
 The Node test suite covers steering response, grip, weather bonuses, popup limits, stunt cooldowns, drivetrain limits, mesh bounds, normals and disposal, seeded traffic, lane requests, crash recovery, scoring and pool capacity. The build writes a static site to dist. Production dependencies are bundled into the game. Three.js and its postprocessing stack can trigger Vite's large-chunk advisory. The npm override selects the WebAssembly distribution of Rollup for environments that block native Rollup extensions.
 
-Before releasing a change, test the preview in a fresh profile. Switch all nine cars and the Lab slot, change a plate, reload, then run all five routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
+Before releasing a change, test the preview in a fresh profile. Switch all eleven cars, change a plate, reload, then run all five routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
 
 ## GitHub Pages
 

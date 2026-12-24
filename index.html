@@ -14,7 +14,30 @@
       tabindex="-1"
       aria-label="3D vehicle preview and highway"
     ></canvas>
-    <main id="garage">
+    <main id="garage" class="browsing">
+      <section class="glass" id="collection">
+        <div class="row">
+          <h2>Car gallery</h2>
+          <small id="carCount"></small>
+        </div>
+        <div id="filters"></div>
+        <div id="cars"></div>
+      </section>
+      <section id="inspector">
+        <div>
+          <small id="inspectMake"></small>
+          <h2 id="inspectName"></h2>
+        </div>
+        <div id="viewport"></div>
+        <div class="glass" id="readout">
+          <small id="power"></small>
+          <div id="stats"></div>
+          <div class="row">
+            <button id="choose" class="primary"></button
+            ><button id="customize">Enter garage / Customize</button>
+          </div>
+        </div>
+      </section>
       <header>
         <strong><i>///</i> SLIPSTREAM</strong><small>NIGHT SHIFT</small
         ><button id="career"></button
@@ -32,7 +55,7 @@
       <aside class="glass">
         <div class="row">
           <h2>Build studio</h2>
-          <button id="labOpen">Build Lab</button
+          <button id="browse">← Gallery</button
           ><small id="saved">● SAVED</small>
         </div>
         <nav></nav>
@@ -40,8 +63,8 @@
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
-        <button id="version">v3.5</button>
-        <div id="cars"></div>
+        <button id="version">v3.6</button>
+
         <div class="setup">
           <label
             >Route<select id="route">

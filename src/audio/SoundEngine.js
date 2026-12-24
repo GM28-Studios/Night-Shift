@@ -1,3 +1,4 @@
+import { roster } from "../cars/CarCatalog.js";
 export class SoundEngine {
   unlock() {
     if (!this.ctx) {
@@ -11,9 +12,9 @@ export class SoundEngine {
     }
     this.ctx.resume();
   }
-  start(i, motor = 0, swap = 0, exhaust = 0) {
+  start(i, swap = 0, exhaust = 0) {
     this.exhaust = exhaust;
-    if (i === 8) i = [0, 2, 3, 4][motor];
+    i = roster[i].voice;
     this.stop();
     if (!this.ctx) return;
     if (swap) i = [0, 0, 3, 2, 4][swap];
@@ -21,29 +22,30 @@ export class SoundEngine {
     this.previousGear = 1;
     const c = this.ctx;
     this.running = [];
-    const [limit, cyl, waves] =
-      i === 9
-        ? [8500, 10, ["triangle", "sawtooth"]]
-        : [
-            [7200, 6, ["sawtooth", "triangle"]],
-            [7100, 6, ["square", "sawtooth"]],
-            [8500, 10, ["triangle", "sawtooth"]],
-            [9000, 6, ["sawtooth", "square"]],
-            [6500, 8, ["triangle", "square"]],
-            [6700, 8, ["sawtooth", "triangle"]],
-            [7000, 6, ["triangle", "sawtooth"]],
-            [8600, 8, ["square", "triangle"]],
-          ][i];
+    const [limit, cyl, waves] = [
+      [7200, 6, ["sawtooth", "triangle"]],
+      [7100, 6, ["square", "sawtooth"]],
+      [8500, 10, ["triangle", "sawtooth"]],
+      [9000, 6, ["sawtooth", "square"]],
+      [6500, 8, ["triangle", "square"]],
+      [6700, 8, ["sawtooth", "triangle"]],
+      [7000, 6, ["triangle", "sawtooth"]],
+      [8600, 8, ["square", "triangle"]],
+      [8400, 4, ["sawtooth", "square", "triangle"]],
+      [8500, 10, ["triangle", "sawtooth"]],
+      [7300, 8, ["sawtooth", "triangle", "square"]],
+    ][i];
     this.base = (limit * cyl) / 120;
     this.tones = [
       0.5,
       1,
-      i === 9 ? 2.5 : [2, 1.5, 2.01, 3, 5.2, 0.75, 2.5, 3.01][i],
+      [2, 1.5, 2.01, 3, 5.2, 0.75, 2.5, 3.01, 3.99, 2.5, 1.51][i],
     ].map((ratio, j) => {
       const osc = c.createOscillator(),
         amp = c.createGain(),
         f = c.createBiquadFilter();
-      f.frequency.value = (900 + i * 350) * [1, 1.3, 0.74, 1.55, 2][exhaust];
+      f.frequency.value =
+        (i === 10 ? 920 : 900 + i * 350) * [1, 1.3, 0.74, 1.55, 2][exhaust];
       f.Q.value = [1, 1.7, 2, 0.85, 2.3][exhaust];
       osc.type = waves[j] || "sine";
       amp.gain.value = 0;
@@ -77,6 +79,36 @@ export class SoundEngine {
     }
     return { a, b };
   }
+  garage(entry, volume) {
+    this.unlock();
+    this.master.gain.value = volume * 0.005;
+    const t = this.ctx.currentTime;
+    if (!entry) {
+      if (t < (this.nextClick || 0)) return;
+      this.nextClick = t + 0.075;
+      this.burst(3800, 0.56, 0.052);
+      this.burst(1460, 0.36, 0.077, false, 0.024);
+      return;
+    }
+    // Rollers, pneumatic ratchet, latch impact and delayed wall reflections.
+    const lift = this.burst(128, 1.5, 1.08);
+    lift.b.frequency.exponentialRampToValueAtTime(440, t + 0.57);
+    for (let j = 0; j < 12; j++)
+      this.burst(340 + j * 16, 0.44, 0.101, false, j * 0.046, -0.32);
+    for (let j = 0; j < 9; j++)
+      this.burst(1480 + j * 266, 0.65, 0.09, false, 0.47 + j * 0.024, 0.3);
+    this.burst(121, 2.6, 0.53, false, 0.71);
+    this.burst(824, 1, 0.21, false, 0.728);
+    for (let j = 1; j <= 6; j++)
+      this.burst(
+        1260 - j * 126,
+        0.36 / j,
+        0.43,
+        false,
+        0.73 + j * 0.056,
+        (-1) ** j * 0.56,
+      );
+  }
   chime(tier) {
     if (!this.ctx) return;
     const c = this.ctx,
@@ -94,6 +126,9 @@ export class SoundEngine {
     osc.stop(t + 0.33);
   }
   pop() {
+    if (this.index === 8)
+      for (let j = 0; j < 4; j++)
+        this.burst(182 + j * 94, 1.2, 0.128, false, j * 0.046);
     this.burst([275, 380, 205, 440, 570][this.exhaust ?? 0], 1, 0.18);
     for (let j = 1; j < [1, 3, 1, 2, 5][this.exhaust ?? 0]; j++)
       this.burst(380 + j * 60, 0.52, 0.09, false, j * 0.055);
@@ -116,6 +151,7 @@ export class SoundEngine {
   update(p, gas) {
     if (!this.running?.length) return;
     const t = this.ctx.currentTime;
+    if (this.index === 8 && this.gas && !gas && p.rpm > 0.32) this.pop();
     if (this.index === 9) {
       if ((gas && !this.gas) || p.gear < this.previousGear) {
         const tone = this.tones[1].osc.frequency;
@@ -132,7 +168,13 @@ export class SoundEngine {
     this.tones.forEach(({ osc, amp, ratio }, j) => {
       osc.frequency.setTargetAtTime(this.base * ratio * p.rpm, t, 0.052);
       amp.gain.setTargetAtTime(
-        (gas ? 0.17 : 0.065) * [0.8, 1, this.index === 4 ? 0.52 : 0.26][j],
+        (gas ? 0.17 : 0.065) *
+          (this.index === 8
+            ? 0.81 + 0.19 * Math.sin(t * 71)
+            : this.index === 10 && j === 0
+              ? 1.65
+              : 1) *
+          [0.8, 1, this.index === 4 ? 0.52 : 0.26][j],
         t,
         0.05,
       );
@@ -142,7 +184,12 @@ export class SoundEngine {
       t,
       0.06,
     );
-    if (this.gas && !gas && p.rpm > 0.42 && [0, 1, 5, 6].includes(this.index))
+    if (
+      this.gas &&
+      !gas &&
+      p.rpm > 0.42 &&
+      [0, 1, 5, 6, 8, 10].includes(this.index)
+    )
       for (let j = 0; j < 5; j++)
         this.burst(2400 - j * 300, 0.56 / (1 + j), 0.174, false, j * 0.075);
     this.gas = gas;

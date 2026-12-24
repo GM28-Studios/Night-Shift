@@ -1,183 +1,12 @@
 import { conditions, conditionKey } from "../Conditions.js";
-// Reference power in mechanical hp and approximate maximum speed in mph.
-export const roster = [
-  [
-    "BMW",
-    "M4 Competition",
-    "G82",
-    "Twin-turbo I6",
-    503,
-    180,
-    4.79,
-    1.89,
-    1.39,
-    8.6,
-    1.07,
-    "#53e6c9",
-  ],
-  [
-    "Nissan",
-    "GT-R NISMO",
-    "R35",
-    "Twin-turbo V6",
-    600,
-    191,
-    4.69,
-    1.9,
-    1.37,
-    10,
-    0.94,
-    "#e6eaf4",
-  ],
-  [
-    "Lamborghini",
-    "Huracán Performante",
-    "LP640",
-    "V10",
-    631,
-    202,
-    4.51,
-    1.92,
-    1.17,
-    10.6,
-    1.04,
-    "#ff7623",
-  ],
-  [
-    "Porsche",
-    "911 GT3 RS",
-    "992",
-    "Flat-six",
-    518,
-    184,
-    4.57,
-    1.9,
-    1.32,
-    9.6,
-    1.22,
-    "#ad94ff",
-  ],
-  [
-    "Dodge",
-    "Challenger SRT Hellcat",
-    "Redeye",
-    "Supercharged V8",
-    797,
-    203,
-    5.02,
-    1.99,
-    1.45,
-    8.9,
-    0.82,
-    "#ff2144",
-  ],
-  [
-    "Audi",
-    "RS6 Avant",
-    "C8",
-    "Twin-turbo V8",
-    591,
-    190,
-    4.99,
-    1.95,
-    1.49,
-    9.1,
-    0.98,
-    "#6395ce",
-  ],
-  [
-    "Toyota",
-    "GR Supra",
-    "A90",
-    "B58 turbo I6",
-    382,
-    155,
-    4.38,
-    1.85,
-    1.29,
-    8.1,
-    1.18,
-    "#ffbe27",
-  ],
-  [
-    "Chevrolet",
-    "Corvette Z06",
-    "C8",
-    "Flat-plane V8",
-    670,
-    195,
-    4.69,
-    2.02,
-    1.23,
-    10.4,
-    1.13,
-    "#e94720",
-  ],
-  [
-    "Lamborghini",
-    "Huracán EVO",
-    "EVO",
-    "5.2L NA V10",
-    631,
-    203,
-    4.52,
-    1.933,
-    1.165,
-    10.95,
-    1.17,
-    "#39ff14",
-  ],
-].map(
-  (
-    [
-      make,
-      name,
-      id,
-      engine,
-      hp,
-      mph,
-      length,
-      width,
-      height,
-      accel,
-      grip,
-      color,
-    ],
-    i,
-  ) => ({
-    make,
-    name,
-    id,
-    engine,
-    hp,
-    mph,
-    length,
-    width,
-    height,
-    accel,
-    grip,
-    color,
-    i: i === 8 ? 9 : i,
-  }),
-);
-
-const bySlot = new Map(roster.map((s) => [s.i, s]));
+import { roster } from "../cars/CarCatalog.js";
+export { roster };
 export function vehicle(t) {
-  if (t.i !== 8 && !t.swap) return bySlot.get(t.i);
-  const base =
-    t.i !== 8 ? bySlot.get(t.i) : roster[[0, 2, 4, 5][t.chassis] ?? 0];
-  const engine = t.swap
-    ? roster[[0, 0, 3, 2, 4][t.swap]]
-    : roster[[0, 2, 3, 4][t.motor] ?? 0];
+  const base = roster[t.i] ?? roster[0];
+  if (!t.swap) return base;
+  const engine = roster[[0, 0, 3, 2, 4][t.swap]];
   return {
     ...base,
-    ...(t.i === 8
-      ? {
-          make: "Lab",
-          id: t.title?.trim() || "Prototype",
-          name: t.title?.trim() || "Prototype",
-        }
-      : {}),
     engine: engine.engine,
     hp: engine.hp,
     accel: (engine.accel + base.accel) / 2,
@@ -412,4 +241,22 @@ export class VehiclePhysics {
     this.bumpX = this.bumpD = 0;
     this.immune = 2.4;
   }
+}
+
+// Dry standing start, cold brakes at 65 m/s, no nitrous.
+export function measurements(spec, stages) {
+  const p = new VehiclePhysics(spec, { stages, condition: "dry" });
+  let ticks = 0;
+  while (p.v < 26.8224 && ticks < 1200) {
+    p.step(1 / 120, { KeyW: true });
+    ticks++;
+  }
+  p.v = 65;
+  p.step(1 / 120, { KeyS: true });
+  return [
+    spec.mph * (1 + stages[0] * 0.03),
+    ticks / 120,
+    spec.grip * (1 + 0.045 * stages[1]),
+    (65 - p.v) * 120,
+  ];
 }
