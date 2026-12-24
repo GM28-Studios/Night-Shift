@@ -809,7 +809,7 @@ header {
 }
 body:has(#run:not([hidden])) #radioToggle {
   right: calc(3% + 120px);
-  top: 4%;
+  top: calc(4% + 52px);
 }
 #radio {
   top: max(10vh, 62px);
@@ -1474,7 +1474,7 @@ aside .row {
 }
 #pauseButton {
   position: absolute;
-  right: 3%;
+  right: calc(3% + 120px);
   top: 4%;
 }
 #pause {
@@ -1534,5 +1534,12 @@ aside .row {
   }
   #pause::backdrop {
     backdrop-filter: none;
+  }
+}
+
+@media (max-width: 680px) {
+  #pauseButton {
+    right: calc(3% + 80px);
+    top: 155px;
   }
 }
