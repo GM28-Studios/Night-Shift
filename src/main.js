@@ -8,6 +8,8 @@ import { Ghosts } from "./cars/Ghosts.js";
 import { conditions } from "./Conditions.js";
 import { curve } from "./world/Curve.js";
 import {
+  DrivingSample,
+  eligible,
   steeringControls,
   configure,
   benchmark,
@@ -25,7 +27,7 @@ import { lights } from "./Career.js";
 import { authenticate } from "./network/Owner.js";
 import { HUD, $, career } from "./ui/HUD.js";
 import { VehiclePhysics } from "./physics/VehiclePhysics.js";
-import { build, dispose, mesh, led } from "./cars/CarBuilder.js";
+import { build, dispose, mesh, led, poseAero } from "./cars/CarBuilder.js";
 import { studio, HighwayGenerator } from "./world/HighwayGenerator.js";
 import { TrafficManager } from "./traffic/TrafficManager.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
@@ -261,12 +263,17 @@ hud.onStockReset = () => {
   social.refreshCrew();
   telemetry();
 };
-const graphics = configure(renderer.getContext(), () => {
-  if (lite) graphics.bloom = false;
-  resolution = graphics.scale;
-  resize();
-  if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
-});
+let drivingSample;
+document.addEventListener("visibilitychange", () => drivingSample?.interrupt());
+const { options: graphics, finishSample } = configure(
+  renderer.getContext(),
+  () => {
+    if (lite) graphics.bloom = false;
+    resolution = graphics.scale;
+    resize();
+    if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
+  },
+);
 if (lite) {
   graphics.bloom = false;
   $("bloom").checked = false;
@@ -406,6 +413,13 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.onresize = resize;
+function completeSample() {
+  if (!drivingSample) return;
+  const sample = drivingSample;
+  drivingSample = null;
+  if (finishSample(sample)) hud.graphicsToast();
+}
+
 function garage() {
   closeMenus();
   setParked(false);
@@ -436,6 +450,7 @@ function garage() {
   $("garage").hidden = false;
   $("run").hidden = true;
   $("results").close();
+  completeSample();
   $("count").textContent = "";
   sweep = null;
   controls.enabled = !browsing();
@@ -480,6 +495,7 @@ function start(data) {
   $("graphics").close();
   $("testing").hidden = true;
   mode = "run";
+  drivingSample = eligible(graphics) ? new DrivingSample() : null;
   keys = {};
   simTime = fireTime = roll = pitch = transition = 0;
   cockpit = false;
@@ -544,6 +560,7 @@ function finish(timed = false) {
   audio.stop();
   telemetry();
   $("results").showModal();
+  completeSample();
   $("back").disabled = !party.host;
   $("back").textContent = party.host ? "Return to garage" : "Waiting for host";
 }
@@ -808,6 +825,7 @@ function closeMenus() {
   keys = {};
 }
 function menu(replay) {
+  drivingSample?.interrupt();
   if (replay) {
     if (!clip.open()) return;
   } else {
@@ -989,7 +1007,7 @@ function drive(dt) {
   audio.update(p, keys.KeyW || keys.ArrowUp);
   cockpit = view === 4 && !keys.Tab;
   const u = car.userData;
-  if (u.activeWing) u.activeWing.rotation.x = -p.wingAngle;
+  poseAero(u, p.wingAngle, p.yaw);
   spin(car, time * (4 + p.rpm * 18));
   const { bank } = curve(p.d, 0, p.x);
   shadow.position.y = 0.019 + p.x * bank;
@@ -1021,7 +1039,9 @@ function drive(dt) {
     flames.rotation.copy(car.rotation);
     flames.children.forEach((o, j) => {
       o.position.fromArray(u.pipes[j % u.pipes.length]);
-      o.position.z += Math.random() * Math.max(0.125, fireTime) * 2;
+      o.position[u.upExit ? "y" : "z"] +=
+        Math.random() * Math.max(0.125, fireTime) * 2;
+      o.rotation.x = u.upExit ? -Math.PI / 2 : 0;
       o.scale.set(1, 1, 1 + Math.random() * 4);
     });
   }
@@ -1170,7 +1190,7 @@ function replayFrame(f) {
     w.visible = true;
     w.rotation.set(-f.spin, 0, w.rotation.z, "ZXY");
   }
-  if (u.activeWing) u.activeWing.rotation.x = -f.wingAngle;
+  poseAero(u, f.wingAngle, f.yaw);
   spin(car, f.time * 10);
   sparks.visible = false;
   headlights.position.x = f.x;
@@ -1180,19 +1200,31 @@ function replayFrame(f) {
   flames.rotation.copy(car.rotation);
   flames.children.forEach((o, i) => {
     o.position.fromArray(u.pipes[i % u.pipes.length]);
-    o.position.z += 0.14 * (1 + Math.sin(i + f.time * 33));
+    o.position[u.upExit ? "y" : "z"] += 0.14 * (1 + Math.sin(i + f.time * 33));
+    o.rotation.x = u.upExit ? -Math.PI / 2 : 0;
     o.scale.z = 3;
   });
   for (const g of ghosts.cars.values()) g.root.visible = false;
-  for (const [id, x, y, z, qx, qy, qz, qw, brake, wingAngle] of f.peers) {
+  for (const [
+    id,
+    x,
+    y,
+    z,
+    qx,
+    qy,
+    qz,
+    qw,
+    brake,
+    aeroYaw,
+    wingAngle,
+  ] of f.peers) {
     const g = ghosts.cars.get(id);
     if (!g) continue;
     g.root.visible = true;
     g.root.position.set(x, y, z);
     g.root.quaternion.set(qx, qy, qz, qw);
     g.root.userData.red.emissiveIntensity = brake;
-    if (g.root.userData.activeWing)
-      g.root.userData.activeWing.rotation.x = -wingAngle;
+    poseAero(g.root.userData, wingAngle, aeroYaw);
   }
   const [dx, y, z] = [
     [0, 1.7, 6.5],
@@ -1214,6 +1246,16 @@ renderer.setAnimationLoop((now) => {
   nextFrame = interval
     ? Math.max(nextFrame + interval, now + interval * 0.5)
     : 0;
+  drivingSample?.record(
+    now,
+    mode === "run" &&
+      simTime >= 1 &&
+      Math.abs(player.v) > 1 &&
+      !document.hidden &&
+      !freezeAt &&
+      !clip.active &&
+      !$("pause").open,
+  );
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   if (mode === "garage") {

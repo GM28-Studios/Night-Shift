@@ -149,9 +149,14 @@ export function build(s, t) {
     supra = i === 6,
     z06 = i === 7,
     evo = i === 9,
-    lam = i === 2 || z06 || evo,
+    lam = s.mid || i === 2 || z06 || evo,
     rs = i === 3,
-    mus = i === 4;
+    mus = i === 4,
+    openTop = s.detail === "spyder",
+    flaps = s.detail === "huayra",
+    movingWing = openTop || s.detail === "p1",
+    fixed = !evo && !movingWing && !flaps,
+    rimMetal = t.rim === 3 ? mat(0xfab439, 0.78, 0.26) : null;
   const w = s.width / 2,
     l = s.length / 2,
     h = s.height,
@@ -192,10 +197,34 @@ export function build(s, t) {
     return o;
   };
   body.position.y = t.ride * 0.001 - 0.04;
-  const nose = s.detail === "fd" ? 0.6 : mus ? 0.82 : lam ? 0.55 : 0.69,
-    belt = s.detail === "fd" ? 0.76 : lam ? 0.73 : mus ? 0.94 : 0.86;
+  const nose =
+      {
+        charger: 0.81,
+        shelby: 0.77,
+        camaro: 0.735,
+        skyline: 0.748,
+        rally: 0.695,
+        r8: 0.62,
+        huayra: 0.487,
+      }[s.detail] ?? (s.detail === "fd" ? 0.6 : mus ? 0.82 : lam ? 0.55 : 0.69),
+    belt =
+      s.detail === "charger"
+        ? 0.939
+        : s.detail === "fd"
+          ? 0.76
+          : lam
+            ? 0.73
+            : mus
+              ? 0.94
+              : 0.86;
   shell(body, paint, [
-    [-l, w * (s.detail === "fd" ? 0.72 : 0.86), 0.19, nose, 0.85],
+    [
+      -l,
+      w * (s.mid ? 0.755 : s.detail === "fd" ? 0.72 : 0.86),
+      0.19,
+      nose,
+      0.85,
+    ],
     ...(evo ? [[-l + 0.11, w * 0.944, 0.175, 0.564, 0.78]] : []),
     [
       -l + 0.24,
@@ -208,6 +237,7 @@ export function build(s, t) {
     [-ax, w, 0.15, belt, 0.78],
     ...(evo ? [[-1.09, w * 0.985, 0.15, 0.756, 0.81]] : []),
     [-0.8, w * 0.97, 0.16, belt + 0.018, 0.82],
+    ...(s.mid ? [[0.11, w * 0.92, 0.15, 0.718, 0.79]] : []),
     ...(evo ? [[0.18, w * 0.944, 0.155, 0.721, 0.84]] : []),
     [0.5, w * 0.975, 0.16, belt + 0.02, 0.82],
     [ax, w, 0.15, belt + 0.065, 0.84],
@@ -220,7 +250,16 @@ export function build(s, t) {
   const base = -l * (lam ? 0.54 : 0.41),
     top = s.detail === "black" ? 0.01 : lam ? -0.36 : -0.29,
     end =
-      s.detail === "fd"
+      {
+        charger: 1.04,
+        rally: 0.86,
+        skyline: 0.81,
+        huayra: 0.415,
+        p1: 0.39,
+        agera: 0.5,
+        camaro: 0.52,
+      }[s.detail] ??
+      (s.detail === "fd"
         ? 0.36
         : evo
           ? 0.56
@@ -230,7 +269,7 @@ export function build(s, t) {
               ? 0.44
               : rs
                 ? 0.38
-                : 0.68,
+                : 0.68),
     back = l * (wagon ? 0.92 : mus ? 0.64 : 0.74);
   // Glazing follows the roof pillars all the way to the belt line.
   function pane(points) {
@@ -241,12 +280,13 @@ export function build(s, t) {
   }
   for (const q of [-1, 1]) {
     const x = q * w;
-    pane([
-      [x * 0.89, belt, base],
-      [x * 0.724, h - 0.03, top],
-      [x * 0.72, h - 0.04, end],
-      [x * 0.89, belt + 0.045, back],
-    ]);
+    if (!openTop)
+      pane([
+        [x * 0.89, belt, base],
+        [x * 0.724, h - 0.03, top],
+        [x * 0.72, h - 0.04, end],
+        [x * 0.89, belt + 0.045, back],
+      ]);
   }
   pane([
     [-w * 0.89, belt, base],
@@ -254,14 +294,14 @@ export function build(s, t) {
     [w * 0.724, h - 0.03, top],
     [-w * 0.724, h - 0.03, top],
   ]);
-  if (!evo)
+  if (!evo && !openTop)
     pane([
       [-w * 0.89, belt + 0.045, back],
       [w * 0.89, belt + 0.045, back],
       [w * 0.72, h - 0.04, end],
       [-w * 0.72, h - 0.04, end],
     ]);
-  if (evo) {
+  if (evo || (s.mid && !openTop)) {
     shell(
       body,
       paint,
@@ -276,7 +316,7 @@ export function build(s, t) {
         ];
       }),
     );
-  } else
+  } else if (!openTop)
     B(
       paint,
       w * 1.48,
@@ -287,7 +327,22 @@ export function build(s, t) {
       (top + end) / 2,
       0.033,
     );
-  const hoodMat = t.hood ? carbon : paint;
+  let hoodMat = t.hood ? carbon : paint;
+  if (s.detail === "camaro" && t.hood) {
+    const weave = new Uint8Array(8 * 8 * 4);
+    for (let j = 0; j < 64; j++) {
+      const x = j % 8,
+        y = Math.floor(j / 8);
+      const shade = (x + 2 * Math.floor(y / 2)) % 8 < 4 ? 65 : 33;
+      weave.set([shade, shade + 3, shade + 9, 255], j * 4);
+    }
+    const map = new T.DataTexture(weave, 8, 8);
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(22, 22);
+    map.colorSpace = T.SRGBColorSpace;
+    map.needsUpdate = true;
+    hoodMat = mat(0xffffff, 0.49, 0.36, { map });
+  }
   if (exposed) {
     const chrome = mat(0xccdeee, 0.94, 0.14);
     const y = belt + 0.22,
@@ -376,7 +431,31 @@ export function build(s, t) {
       0.014,
     );
   }
-  B(dark, w * 1.8, 0.22, 0.08, 0, 0.367, -l);
+  if (s.mid) {
+    for (const q of [-1, 1]) {
+      B(dark, w * 0.476, 0.144, 0.117, q * w * 0.537, 0.284, -l + 0.008, 0.055);
+      B(
+        paint,
+        0.071,
+        0.185,
+        0.131,
+        q * w * 0.288,
+        0.277,
+        -l - 0.006,
+        0.029,
+      ).rotation.z = q * 0.225;
+      B(
+        carbon,
+        0.071,
+        0.055,
+        0.498,
+        q * w * 0.78,
+        0.209,
+        -l + 0.155,
+        0.022,
+      ).rotation.y = -q * 0.425;
+    }
+  } else B(dark, w * 1.8, 0.22, 0.08, 0, 0.367, -l);
   B(dark, w * 1.79, 0.245, 0.09, 0, belt - 0.168, l);
   B(carbon, 1.65, 0.18, 0.18, 0, 0.285, l - 0.01, 0.05);
   if (!evo)
@@ -385,7 +464,8 @@ export function build(s, t) {
   if (t.split) B(carbon, w * 2.05, 0.052, 0.44, 0, 0.148, -l + 0.09, 0.025);
   const titanium = t.exhaust === 1 ? mat(0x758dea, 0.92, 0.16) : null;
   const wheels = [],
-    pipes = [];
+    pipes = [],
+    vanes = [];
   const activeWing = evo
     ? evoDetails({
         body,
@@ -406,7 +486,16 @@ export function build(s, t) {
         batch,
         pipes,
       })
-    : null;
+    : movingWing
+      ? new T.Group()
+      : null;
+  if (movingWing) {
+    body.add(activeWing);
+    activeWing.position.set(0, belt + 0.09, l - 0.202);
+    box(activeWing, carbon, w * 1.72, 0.048, 0.28, 0, 0, 0, 0.019);
+    for (const q of [-1, 1])
+      box(activeWing, silver, 0.036, 0.34, 0.062, 0.49 * q, -0.17, 0);
+  }
   for (const q of [-1, 1]) {
     const x = q * w;
     bar(
@@ -416,14 +505,23 @@ export function build(s, t) {
       [x * 0.724, h - 0.03, top],
       0.038,
     );
-    bar(
-      body,
-      paint,
-      [x * 0.72, h - 0.04, end],
-      [x * 0.89, belt + 0.08, back],
-      0.084,
-    );
-    bar(body, dark, [x * 0.96, belt, 0.39], [x * 0.74, h - 0.045, 0.39], 0.046);
+    if (!openTop)
+      bar(
+        body,
+        paint,
+        [x * 0.72, h - 0.04, end],
+        [x * 0.89, belt + 0.08, back],
+        0.084,
+      );
+    if (openTop && q === 1) B(paint, w * 1.465, 0.04, 0.045, 0, h - 0.03, top);
+    if (!openTop)
+      bar(
+        body,
+        dark,
+        [x * 0.96, belt, 0.39],
+        [x * 0.74, h - 0.045, 0.39],
+        0.046,
+      );
     B(carbon, 0.08, 0.105, l * 1.23, x * 0.985, 0.18, 0, 0.024);
     B(silver, 0.036, 0.036, 0.2, x * 0.982, belt - 0.097, 0.38, 0.016);
     // Rocker crease, door seam and inset side intake.
@@ -448,7 +546,8 @@ export function build(s, t) {
       B(dark, 0.17, 0.044, 0.075, x, belt + 0.086, -0.57);
       B(paint, 0.22, 0.106, 0.165, x * 1.112, belt + 0.125, -0.57, 0.048);
       B(silver, 0.16, 0.071, 0.012, x * 1.12, belt + 0.122, -0.487);
-      B(dark, 0.44, 0.175, 0.09, x * 0.68, nose - 0.122, -l + 0.005, 0.04);
+      if (!s.mid)
+        B(dark, 0.44, 0.175, 0.09, x * 0.68, nose - 0.122, -l + 0.005, 0.04);
       if (bmw) {
         B(dark, 0.32, 0.53, 0.103, q * 0.174, 0.437, -l - 0.015, 0.05);
         for (let j = 0; j < 5; j++)
@@ -461,11 +560,17 @@ export function build(s, t) {
             0.257 + j * 0.084,
             -l - 0.071,
           );
-      } else if (s.detail !== "fd")
+      } else if (!s.mid && s.detail !== "fd")
         B(dark, r35 ? 1.03 : 0.82, 0.26, 0.08, 0, 0.44, -l - 0.016);
       if (details[s.detail])
         details[s.detail]({
           B,
+          bar,
+          box,
+          vanes,
+          ax,
+          mesh,
+          pipes,
           ring,
           body,
           q,
@@ -684,7 +789,7 @@ export function build(s, t) {
           for (const part of [pipe, lip, hole]) part.scale.x = 1.74;
         pipes.push([px, py, end]);
       }
-    } else if (!evo)
+    } else if (!evo && !openTop && !flaps)
       for (let j = 0; j < (z06 ? 2 : wagon || lam || rs ? 1 : 2); j++) {
         const px =
             q *
@@ -702,7 +807,7 @@ export function build(s, t) {
         B(dark, 0.123, 0.112, 0.045, px, py, l + 0.066, 0.044);
         pipes.push([px, py, l + 0.13]);
       }
-    if (!evo && t.wing === 1) {
+    if (fixed && t.wing === 1) {
       bar(
         body,
         carbon,
@@ -775,12 +880,12 @@ export function build(s, t) {
         );
         piston.rotation.z = Math.PI / 2;
       }
-      const count = [5, 16, 10][t.rim];
+      const count = [5, 16, 10, 12][t.rim];
       for (let j = 0; j < count; j++) {
         const a = (j * Math.PI * 2) / count;
         box(
           wheel,
-          t.rim === 2 ? carbon : silver,
+          rimMetal ?? (t.rim === 2 ? carbon : silver),
           0.036,
           0.24,
           t.rim === 0 ? 0.055 : 0.019,
@@ -801,7 +906,7 @@ export function build(s, t) {
       ).rotation.y = Math.PI / 2;
     }
   }
-  if (!evo)
+  if (fixed)
     B(
       t.wing === 1 ? carbon : paint,
       w * (t.wing === 1 ? 2 : 1.77),
@@ -957,6 +1062,9 @@ export function build(s, t) {
   for (const pipe of pipes) pipe[1] += body.position.y;
   root.userData = {
     activeWing,
+    vanes,
+    movingWing,
+    upExit: openTop && !t.exhaust,
     driver,
     wheels,
     butterflies,
@@ -972,7 +1080,428 @@ export function build(s, t) {
   return root;
 }
 
+export function poseAero(u, angle, yaw = 0) {
+  if (u.activeWing) {
+    u.activeWing.rotation.x = -angle;
+    if (u.movingWing)
+      u.activeWing.position.y = u.belt + 0.073 + Math.min(0.225, angle * 0.72);
+  }
+  if (!u.vanes?.length) return;
+  u.aeroYaw = yaw;
+  u.aeroAngle = angle;
+  for (const flap of u.vanes) {
+    const { side, front } = flap.userData;
+    const bias = side * Math.max(-0.24, Math.min(0.24, yaw * 1.4));
+    flap.rotation.x = -Math.max(
+      0.012,
+      Math.min(1.09, angle * (front ? 0.68 : 1) + bias * (front ? 0.74 : 1)),
+    );
+  }
+}
+
+function scoop({ B, paint, dark, belt, exposed }, width) {
+  if (exposed) return;
+  B(paint, width, 0.123, 0.45, 0, belt + 0.063, -1.19, 0.046).rotation.x = 0.15;
+  B(dark, width * 0.83, 0.076, 0.039, 0, belt + 0.083, -1.423, 0.018);
+}
+function arch({ bar, body, paint, ax, x }) {
+  for (const z of [-ax, ax]) {
+    const at = (a) => [
+      x * 1.014,
+      0.34 + 0.397 * Math.sin(a),
+      z + 0.42 * Math.cos(a),
+    ];
+    for (let j = 0; j < 10; j++)
+      bar(
+        body,
+        paint,
+        at((j * Math.PI) / 10),
+        at(((j + 1) * Math.PI) / 10),
+        0.049,
+      );
+  }
+}
+function lens({ B, x, nose, l, white, q }, slope) {
+  B(
+    white,
+    0.381,
+    0.032,
+    0.028,
+    x * 0.68,
+    nose - 0.109,
+    -l - 0.058,
+    0.01,
+  ).rotation.z = q * slope;
+  B(
+    white,
+    0.037,
+    0.089,
+    0.029,
+    x * 0.844,
+    nose - 0.146,
+    -l - 0.061,
+    0.01,
+  ).rotation.z = q * 0.27;
+}
 const details = {
+  shelby(o) {
+    const { B, q, x, l, belt, carbon, dark, red, t, exposed } = o;
+    lens(o, 0.14);
+    B(dark, 0.654, 0.409, 0.105, q * 0.309, 0.451, -l - 0.03, 0.048);
+    for (let j = 0; j < 7; j++)
+      B(carbon, 0.563, 0.009, 0.014, q * 0.286, 0.306 + j * 0.05, -l - 0.085);
+    if (!exposed)
+      for (let j = 0; j < 6; j++)
+        B(
+          carbon,
+          0.333,
+          0.042,
+          0.081,
+          q * 0.169,
+          belt + 0.013,
+          -1.65 + j * 0.108,
+          0.015,
+        ).rotation.x = 0.24;
+    for (let j = 0; j < 3; j++)
+      B(
+        red,
+        0.067,
+        0.186,
+        0.045,
+        x * (0.45 + j * 0.138),
+        belt - 0.126,
+        l + 0.062,
+        0.021,
+      ).rotation.z = -q * 0.14;
+    if (t.wing)
+      B(
+        carbon,
+        0.31,
+        0.037,
+        0.256,
+        x * 0.799,
+        belt + 0.341,
+        l - 0.119,
+      ).rotation.z = q * 0.157;
+  },
+  camaro(o) {
+    const { B, q, x, l, belt, carbon, red, t, exposed, dark } = o;
+    lens(o, -0.09);
+    B(dark, 0.71, 0.216, 0.076, q * 0.316, 0.36, -l - 0.025);
+    if (t.split)
+      for (let j = 0; j < 2; j++)
+        B(
+          carbon,
+          0.244,
+          0.035,
+          0.412,
+          x * 0.973,
+          0.274 + j * 0.125,
+          -l + 0.127,
+        ).rotation.x = -0.36;
+    if (!exposed)
+      for (let j = 0; j < 5; j++)
+        B(
+          dark,
+          0.235,
+          0.027,
+          0.046,
+          q * 0.196,
+          belt + 0.019,
+          -1.36 + j * 0.073,
+        ).rotation.x = 0.23;
+    if (t.wing)
+      B(
+        carbon,
+        0.039,
+        0.355,
+        0.13,
+        q * 0.557,
+        belt + 0.153,
+        l - 0.295,
+      ).rotation.x = 0.29;
+    for (let j = 0; j < 2; j++)
+      B(
+        red,
+        0.235,
+        0.073,
+        0.052,
+        x * (0.446 + 0.28 * j),
+        belt - 0.143,
+        l + 0.061,
+        0.031,
+      );
+  },
+  charger(o) {
+    const { B, q, x, l, belt, red, dark, silver } = o;
+    lens(o, 0.025);
+    arch(o);
+    if (q === 1) scoop(o, 0.58);
+    B(dark, 0.028, 0.566, 0.018, x * 0.993, 0.565, -0.137);
+    B(silver, 0.043, 0.037, 0.192, x * 0.986, belt - 0.088, -0.35);
+    B(dark, 0.87, 0.234, 0.058, q * 0.43, belt - 0.137, l + 0.025, 0.027);
+    for (const dy of [-0.081, 0.081])
+      B(
+        red,
+        0.834,
+        0.027,
+        0.026,
+        q * 0.412,
+        belt - 0.136 + dy,
+        l + 0.067,
+        0.01,
+      );
+    B(red, 0.029, 0.172, 0.029, q * 0.82, belt - 0.136, l + 0.067, 0.01);
+  },
+  skyline(o) {
+    const { B, body, l, belt, x, q, ring, red, dark, paint, exposed, t } = o;
+    lens(o, 0);
+    for (const j of [0, 1])
+      ring(
+        body,
+        red,
+        j ? 0.084 : 0.105,
+        0.022,
+        x * (j ? 0.422 : 0.73),
+        belt - 0.138,
+        l + 0.068,
+      );
+    if (!exposed && q === 1)
+      for (let j = -1; j <= 1; j++)
+        B(dark, 0.173, 0.029, 0.359, j * 0.224, belt + 0.021, -1.23, 0.014);
+    if (t.wing)
+      B(
+        paint,
+        0.115,
+        0.347,
+        0.29,
+        x * 0.782,
+        belt + 0.16,
+        l - 0.183,
+        0.036,
+      ).rotation.x = 0.22;
+  },
+  rally(o) {
+    const { B, body, l, belt, x, q, ring, red, white, paint, t } = o;
+    lens(o, 0.06);
+    arch(o);
+    if (q === 1) scoop(o, 0.654);
+    ring(body, white, 0.082, 0.019, x * 0.681, 0.327, -l - 0.059);
+    B(red, 0.34, 0.173, 0.05, x * 0.729, belt - 0.14, l + 0.06, 0.024);
+    if (t.wing) {
+      B(paint, 0.093, 0.358, 0.33, x * 0.87, belt + 0.152, l - 0.169, 0.033);
+      B(paint, 0.797, 0.061, 0.22, q * 0.397, belt + 0.105, l - 0.131, 0.026);
+    }
+  },
+  r8(o) {
+    const { B, body, q, x, l, belt, carbon, red, dark, bar, silver } = o;
+    lens(o, 0.18);
+    B(carbon, 0.066, 0.657, 0.351, x * 0.99, 0.643, 0.63, 0.03).rotation.x =
+      -0.27;
+    B(dark, 0.549, 0.34, 0.071, q * 0.269, 0.373, -l - 0.023);
+    for (let row = 0; row < 5; row++)
+      for (let col = 0; col < 7; col++) {
+        const cx = q * (0.029 + col * 0.073 + 0.036 * (row % 2)),
+          cy = 0.247 + 0.059 * row;
+        for (const dir of [-1, 1])
+          bar(
+            body,
+            carbon,
+            [cx, cy, -l - 0.068],
+            [cx + dir * 0.036, cy + 0.019, -l - 0.068],
+            0.006,
+          );
+        bar(
+          body,
+          carbon,
+          [cx, cy, -l - 0.068],
+          [cx, cy - 0.04, -l - 0.068],
+          0.006,
+        );
+      }
+    B(red, 0.555, 0.043, 0.037, x * 0.587, belt - 0.146, l + 0.065);
+    for (let j = 0; j < 6; j++)
+      B(
+        silver,
+        0.307,
+        0.047,
+        0.062,
+        q * 0.232,
+        0.942 - j * 0.022,
+        0.86 + j * 0.116,
+        0.022,
+      );
+  },
+  spyder(o) {
+    const {
+      B,
+      q,
+      x,
+      l,
+      belt,
+      ring,
+      body,
+      paint,
+      carbon,
+      dark,
+      silver,
+      red,
+      white,
+      t,
+      pipes,
+    } = o;
+    B(dark, 0.225, 0.146, 0.387, x * 0.68, 0.53, -l + 0.134, 0.063).rotation.x =
+      0.357;
+    B(dark, 0.07, 0.26, 0.546, x * 0.973, 0.502, 0.602, 0.033).rotation.x =
+      -0.448;
+    B(
+      paint,
+      0.48,
+      0.235,
+      0.95,
+      q * 0.401,
+      belt + 0.104,
+      1.033,
+      0.103,
+    ).rotation.x = 0.134;
+    ring(body, carbon, 0.179, 0.033, q * 0.38, 0.932, 0.494);
+    for (let j = 0; j < 4; j++)
+      B(
+        white,
+        0.047,
+        0.044,
+        0.042,
+        x * (0.629 + 0.101 * (j % 2)),
+        0.472 + 0.075 * Math.floor(j / 2),
+        -l - 0.059,
+        0.02,
+      );
+    B(red, 0.518, 0.038, 0.029, x * 0.596, belt - 0.103, l + 0.068, 0.014);
+    if (!t.exhaust) {
+      const px = q * 0.343;
+      ring(body, silver, 0.119, 0.019, px, 1.012, 0.942).rotation.x =
+        Math.PI / 2;
+      o.mesh(
+        body,
+        new T.CylinderGeometry(0.107, 0.107, 0.066, 24),
+        dark,
+        px,
+        0.977,
+        0.942,
+      );
+      pipes.push([px, 1.025, 0.942]);
+    }
+  },
+  huayra(o) {
+    const {
+      B,
+      q,
+      x,
+      l,
+      belt,
+      ring,
+      body,
+      carbon,
+      silver,
+      white,
+      red,
+      dark,
+      vanes,
+      box,
+      t,
+      pipes,
+    } = o;
+    B(carbon, 0.71, 0.135, 0.071, q * 0.359, 0.354, -l - 0.015, 0.031);
+    o.bar(
+      body,
+      silver,
+      [x * 0.892, belt + 0.089, -0.61],
+      [x * 1.047, belt + 0.308, -0.87],
+      0.019,
+    );
+    B(o.paint, 0.137, 0.091, 0.256, x * 1.047, belt + 0.313, -0.862, 0.043);
+    B(carbon, 0.369, 0.026, 0.646, q * 0.219, 0.828, 1.442, 0.013).rotation.x =
+      0.18;
+
+    for (const front of [true, false]) {
+      const flap = new T.Group();
+      body.add(flap);
+      vanes.push(flap);
+      flap.userData = { side: q, front };
+      flap.position.set(
+        q * (front ? 0.589 : 0.617),
+        front ? 0.665 : belt + 0.084,
+        front ? -l + 0.42 : l - 0.38,
+      );
+      box(flap, carbon, front ? 0.33 : 0.544, 0.038, 0.327, 0, 0, 0.159, 0.017);
+      flap.rotation.x = -0.15;
+    }
+    for (let j = 0; j < 3; j++) {
+      ring(
+        body,
+        red,
+        0.043,
+        0.012,
+        x * (0.537 + j * 0.124),
+        belt - 0.119,
+        l + 0.073,
+      );
+      ring(
+        body,
+        white,
+        0.046,
+        0.013,
+        x * (0.517 + j * 0.113),
+        0.391,
+        -l - 0.056,
+      );
+    }
+    if (!t.exhaust) {
+      if (q === 1) ring(body, carbon, 0.203, 0.024, 0, 0.638, l + 0.096);
+      for (const dy of [-0.076, 0.076]) {
+        ring(body, silver, 0.065, 0.012, q * 0.077, 0.638 + dy, l + 0.121);
+        B(dark, 0.105, 0.105, 0.038, q * 0.077, 0.638 + dy, l + 0.098, 0.018);
+        pipes.push([q * 0.077, 0.638 + dy, l + 0.137]);
+      }
+    }
+  },
+  p1(o) {
+    const { B, x, l, belt, red, carbon, q } = o;
+    lens(o, 0.43);
+    B(carbon, 0.064, 0.33, 0.557, x * 0.981, 0.504, 0.51, 0.031).rotation.x =
+      -0.54;
+    for (let j = 0; j < 8; j++)
+      B(
+        red,
+        0.09,
+        0.025,
+        0.04,
+        q * (0.248 + 0.081 * j),
+        belt - 0.201 + 0.091 * Math.sin(j * 0.45),
+        l + 0.064,
+      ).rotation.z = q * 0.49 * Math.cos(j * 0.45);
+  },
+  agera(o) {
+    const { B, x, l, belt, red, carbon, paint, q, t, body, ring } = o;
+    lens(o, 0.24);
+    ring(body, red, 0.084, 0.018, x * 0.643, belt - 0.137, l + 0.07).scale.x =
+      1.764;
+    B(carbon, 0.086, 0.281, 0.629, x * 0.97, 0.474, 0.63, 0.042).rotation.x =
+      0.27;
+    B(paint, 0.156, 0.055, 0.71, x * 0.781, belt + 0.106, 1.18, 0.026);
+    if (t.wing)
+      B(
+        carbon,
+        0.085,
+        0.324,
+        0.224,
+        q * 0.37,
+        belt + 0.171,
+        l - 0.29,
+        0.03,
+      ).rotation.x = 0.25;
+  },
+
   fd({
     B,
     ring,

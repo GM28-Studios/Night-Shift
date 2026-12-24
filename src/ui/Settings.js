@@ -17,11 +17,16 @@ export function preset(name, dpr = 1) {
     volume: 70,
   };
 }
-export function benchmark(samples) {
+function frameStats(samples) {
   const fps = (1000 * samples.length) / samples.reduce((sum, n) => sum + n, 0);
   const p95 = [...samples].sort((a, b) => a - b)[
     Math.ceil(samples.length * 0.95) - 1
   ];
+  return { fps, p95 };
+}
+
+export function benchmark(samples) {
+  const { fps, p95 } = frameStats(samples);
   return {
     fps: Math.round(fps),
     p95: Math.round(p95),
@@ -33,6 +38,41 @@ export function benchmark(samples) {
           : "balanced",
   };
 }
+// Only rendered driving frames count. Discard gaps across interruptions.
+export class DrivingSample {
+  frames = [];
+  elapsed = 0;
+  previous = null;
+
+  interrupt() {
+    this.previous = null;
+  }
+
+  record(now, driving) {
+    if (this.elapsed >= 12000) return;
+    const previous = this.previous;
+    this.previous = driving ? now : null;
+    if (!driving || previous === null) return;
+    const delta = now - previous;
+    if (delta <= 0 || delta > 500) return;
+    this.frames.push(delta);
+    this.elapsed += delta;
+  }
+
+  finish(options) {
+    if (this.elapsed < 12000 || !eligible(options)) return false;
+    const { fps, p95 } = frameStats(this.frames);
+    options.autoChecked = true;
+    return fps < 40 || p95 > 32;
+  }
+}
+
+export function eligible(options) {
+  return (
+    options.preset === "auto" && !options.manualGraphics && !options.autoChecked
+  );
+}
+
 export function configure(gl, change) {
   const get = (id) => document.getElementById(id);
   const extension = gl.getExtension("WEBGL_debug_renderer_info");
@@ -43,7 +83,16 @@ export function configure(gl, change) {
   let options = preset(name, devicePixelRatio);
   try {
     const saved = JSON.parse(localStorage.getItem("shift-graphics"));
-    if (saved) options = { ...options, ...saved };
+    if (saved) {
+      options = { ...options, ...saved };
+      // Older Auto saves may contain deliberate advanced overrides.
+      if (saved.manualGraphics == null && options.preset === "auto")
+        options.manualGraphics =
+          options.cap !== 60 ||
+          !options.bloom ||
+          options.weather !== "full" ||
+          options.scale !== 1;
+    }
   } catch {}
   const fields = [
     "preset",
@@ -67,7 +116,9 @@ export function configure(gl, change) {
       localStorage.setItem("shift-graphics", JSON.stringify(options));
     } catch {}
   }
-  function apply(value) {
+  function apply(value, manual = true) {
+    options.manualGraphics = manual && value !== "auto";
+    if (value === "auto") options.autoChecked = false;
     Object.assign(options, preset(value, devicePixelRatio), {
       shake: options.shake,
       volume: options.volume,
@@ -78,6 +129,8 @@ export function configure(gl, change) {
   for (const field of fields)
     get(field).oninput = (e) => {
       if (field === "preset") return apply(e.target.value);
+      if (["scale", "cap", "weather", "bloom"].includes(field))
+        options.manualGraphics = true;
       if (field === "scale" && options.preset === "auto")
         options.preset = "balanced";
       options[field] =
@@ -96,7 +149,16 @@ export function configure(gl, change) {
     apply(get("apply").dataset.choice);
     get("apply").hidden = true;
   };
-  return options;
+  return {
+    options,
+    finishSample(sample) {
+      const wasChecked = options.autoChecked;
+      const downgrade = sample.finish(options);
+      if (downgrade) apply("performance", false);
+      else if (!wasChecked && options.autoChecked) sync();
+      return downgrade;
+    },
+  };
 }
 
 export function steeringControls(get) {

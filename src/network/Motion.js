@@ -1,5 +1,5 @@
 import { lights } from "../Career.js";
-import {roster} from "../cars/CarCatalog.js";
+import { roster } from "../cars/CarCatalog.js";
 const limit = (x, max, min = 0) => Math.min(max, Math.max(min, Number(x) || 0));
 export function appearance(v = {}) {
   const t = {
@@ -11,7 +11,7 @@ export function appearance(v = {}) {
   for (const key of ["lit", "split", "hood", "cleanGlass", "blower"])
     t[key] = !!v[key];
   for (const [key, max] of Object.entries({
-    i: roster.length-1,
+    i: roster.length - 1,
     swap: 4,
     exhaust: 4,
     livery: 5,
@@ -21,7 +21,7 @@ export function appearance(v = {}) {
     tint: 100,
     ride: 80,
     camber: 10,
-    rim: 2,
+    rim: 3,
     visor: 11,
     shell: 3,
   }))

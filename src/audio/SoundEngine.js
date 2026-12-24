@@ -1,4 +1,28 @@
 import { roster } from "../cars/CarCatalog.js";
+// Redline, firing count per two revolutions, wave shapes, overtone and filter cutoff.
+const voices = [
+  [7200, 6, ["sawtooth", "triangle"], 2, 900],
+  [7100, 6, ["square", "sawtooth"], 1.5, 1250],
+  [8500, 10, ["triangle", "sawtooth"], 2.01, 1600],
+  [9000, 6, ["sawtooth", "square"], 3, 1950],
+  [6500, 8, ["triangle", "square"], 5.2, 2300],
+  [6700, 8, ["sawtooth", "triangle"], 0.75, 2650],
+  [7000, 6, ["triangle", "sawtooth"], 2.5, 3000],
+  [8600, 8, ["square", "triangle"], 3.01, 3350],
+  [8400, 4, ["sawtooth", "square", "triangle"], 3.99, 3700],
+  [8500, 10, ["triangle", "sawtooth"], 2.5, 4050],
+  [7300, 8, ["sawtooth", "triangle", "square"], 1.51, 920],
+  [7500, 8, ["sawtooth", "triangle", "sine"], 5.81, 2250],
+  [6500, 8, ["triangle", "square", "sawtooth"], 4.52, 890],
+  [6200, 8, ["square", "triangle", "sine"], 4.97, 760],
+  [8000, 6, ["triangle", "sawtooth", "square"], 2.06, 2900],
+  [7900, 4, ["square", "triangle", "sawtooth"], 1.51, 1050],
+  [8700, 10, ["sawtooth", "triangle", "sine"], 3.02, 3750],
+  [9150, 8, ["triangle", "sawtooth", "sine"], 4.1, 3350],
+  [6500, 12, ["triangle", "square", "sawtooth"], 1.505, 1600],
+  [8500, 8, ["sawtooth", "square", "sine"], 2.75, 3100],
+  [8250, 8, ["square", "sawtooth", "triangle"], 2.02, 1950],
+];
 export class SoundEngine {
   unlock() {
     if (!this.ctx) {
@@ -22,30 +46,13 @@ export class SoundEngine {
     this.previousGear = 1;
     const c = this.ctx;
     this.running = [];
-    const [limit, cyl, waves] = [
-      [7200, 6, ["sawtooth", "triangle"]],
-      [7100, 6, ["square", "sawtooth"]],
-      [8500, 10, ["triangle", "sawtooth"]],
-      [9000, 6, ["sawtooth", "square"]],
-      [6500, 8, ["triangle", "square"]],
-      [6700, 8, ["sawtooth", "triangle"]],
-      [7000, 6, ["triangle", "sawtooth"]],
-      [8600, 8, ["square", "triangle"]],
-      [8400, 4, ["sawtooth", "square", "triangle"]],
-      [8500, 10, ["triangle", "sawtooth"]],
-      [7300, 8, ["sawtooth", "triangle", "square"]],
-    ][i];
+    const [limit, cyl, waves, harmonic, cutoff] = voices[i];
     this.base = (limit * cyl) / 120;
-    this.tones = [
-      0.5,
-      1,
-      [2, 1.5, 2.01, 3, 5.2, 0.75, 2.5, 3.01, 3.99, 2.5, 1.51][i],
-    ].map((ratio, j) => {
+    this.tones = [0.5, 1, harmonic].map((ratio, j) => {
       const osc = c.createOscillator(),
         amp = c.createGain(),
         f = c.createBiquadFilter();
-      f.frequency.value =
-        (i === 10 ? 920 : 900 + i * 350) * [1, 1.3, 0.74, 1.55, 2][exhaust];
+      f.frequency.value = cutoff * [1, 1.3, 0.74, 1.55, 2][exhaust];
       f.Q.value = [1, 1.7, 2, 0.85, 2.3][exhaust];
       osc.type = waves[j] || "sine";
       amp.gain.value = 0;
@@ -165,10 +172,17 @@ export class SoundEngine {
       }
       this.previousGear = p.gear;
     }
+    // Unequal exhaust pulse spacing and the launch motor modulate the engine harmonics.
+    const rumble =
+      this.index === 15
+        ? 1 + 0.28 * Math.sin(t * p.rpm * 145) + 0.13 * Math.sin(t * p.rpm * 75)
+        : 1;
     this.tones.forEach(({ osc, amp, ratio }, j) => {
       osc.frequency.setTargetAtTime(this.base * ratio * p.rpm, t, 0.052);
       amp.gain.setTargetAtTime(
-        (gas ? 0.17 : 0.065) *
+        rumble *
+          (gas ? 0.17 : 0.065) *
+          (j === 2 && this.index === 17 && p.launch ? 1.8 : 1) *
           (this.index === 8
             ? 0.81 + 0.19 * Math.sin(t * 71)
             : this.index === 10 && j === 0
@@ -188,7 +202,7 @@ export class SoundEngine {
       this.gas &&
       !gas &&
       p.rpm > 0.42 &&
-      [0, 1, 5, 6, 8, 10].includes(this.index)
+      [0, 1, 5, 6, 8, 10, 14, 15, 18, 19, 20].includes(this.index)
     )
       for (let j = 0; j < 5; j++)
         this.burst(2400 - j * 300, 0.56 / (1 + j), 0.174, false, j * 0.075);

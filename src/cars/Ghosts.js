@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { build, dispose } from "./CarBuilder.js";
+import { build, dispose, poseAero } from "./CarBuilder.js";
 import { vehicle } from "../physics/VehiclePhysics.js";
 import { interpolate } from "../network/Motion.js";
 
@@ -66,7 +66,7 @@ export class Ghosts {
       root.position.set(x, y, z);
       root.rotation.set(r.pitch, yaw + r.yaw, bank + r.roll, "YXZ");
       const u = root.userData;
-      if (u.activeWing) u.activeWing.rotation.x = -r.wingAngle;
+      poseAero(u, r.wingAngle, r.yaw);
       for (const disc of u.butterflies) disc.rotation.x = now * 0.009;
       u.red.emissiveIntensity = sample.brake ? 9 : 3.6;
       u.white.emissiveIntensity = sample.beam ? 12 : 4;

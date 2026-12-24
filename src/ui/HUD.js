@@ -36,11 +36,11 @@ export function defaults(s) {
     livery: 0,
     ink: "#f1f7ff",
     cleanGlass: false,
-    hood: s.detail === "black",
+    hood: ["black", "camaro"].includes(s.detail),
     wing: s.wing,
     split: true,
     tint: 26,
-    rim: 0,
+    rim: s.detail === "rally" ? 3 : 0,
     caliper: "#ff3828",
     ride: 40,
     camber: 2,
@@ -123,7 +123,7 @@ const panels = {
     [
       "rim",
       "Rim style",
-      ["5-spoke forged", "Deep-dish mesh", "Multi-spoke track"],
+      ["5-spoke forged", "Deep-dish mesh", "Multi-spoke track", "Rally gold"],
     ],
     ["caliper", "Brake calipers", "color"],
     ["ride", "Ride height · low → track", 80],
@@ -163,9 +163,11 @@ export class HUD {
     for (const [id, name] of Object.entries({
       all: "All Cars",
       owned: "Owned",
-      super: "Supercars",
+      street: "Street / Sport",
       euro: "JDM / Euro",
       muscle: "Muscle",
+      super: "Supercars",
+      hyper: "Hypercars",
     })) {
       const b = el("button", name, $("filters"));
       b.dataset.group = id;
@@ -346,7 +348,7 @@ export class HUD {
       b.hidden = !matches(s, this.group, c.access);
       if (!b.hidden) count++;
       b.firstChild.textContent =
-        (s.i === 9 ? "ALA ACTIVE · " : "") +
+        (s.tech ? "SPECIAL TECH · " : "") +
         (!s.price ? "STARTER" : owned ? "OWNED" : "▣ " + s.price + " C");
       b.classList.toggle("locked", !owned);
       b.setAttribute("aria-pressed", this.i === s.i);
@@ -360,7 +362,9 @@ export class HUD {
       ? "Drive / Select"
       : "Unlock for " + prices[i].toLocaleString() + " coins";
     $("choose").disabled = owned ? $("drive").disabled : c.coins < prices[i];
-    $("power").textContent = s.engine + " · " + s.drive;
+    $("power").textContent = [s.engine, s.drive, s.tech]
+      .filter(Boolean)
+      .join(" · ");
     $("inspectName").textContent = s.name;
     $("inspectMake").textContent = s.make + "   /   " + s.id;
     const key = [i, this.tune.swap, ...c.levels(i)].join("-");
@@ -375,7 +379,7 @@ export class HUD {
         "--fill",
         Math.min(
           100,
-          (k === 1 ? 2 / stats[k] : stats[k] / [240, 1, 1.55, 24][k]) * 100,
+          (k === 1 ? 1.6 / stats[k] : stats[k] / [290, 1, 1.55, 28][k]) * 100,
         ) + "%",
       );
       el(
@@ -603,8 +607,8 @@ export class HUD {
     }
     document.querySelector("aside").scrollTop = 0;
     for (const [key, name, type, extra] of panels[this.tab]) {
-      if (i === 9 && key === "wing") {
-        el("label", "Active rear wing · G / Shift", panel);
+      if (this.spec.tech && this.spec.detail !== "r8" && key === "wing") {
+        el("label", this.spec.tech + " · G / Shift", panel);
         continue;
       }
       const l = el("label", name, panel),
@@ -708,6 +712,22 @@ export class HUD {
     this.pending = [];
     $("events").replaceChildren();
   }
+  graphicsToast() {
+    const results = $("results");
+    const toast = el(
+      "div",
+      "Graphics auto-tuned for smoother FPS on your device · Change anytime in Settings",
+      results.open ? results : $("garage"),
+    );
+    toast.className = "glass graphicsToast";
+    toast.setAttribute("role", "status");
+    const move = () => $("garage").append(toast);
+    if (results.open) results.addEventListener("close", move, { once: true });
+    setTimeout(() => {
+      results.removeEventListener("close", move);
+      toast.remove();
+    }, 5000);
+  }
   show(text, feed = false, tier = "") {
     if (feed) {
       const line = el("div", text, $("feed"));
@@ -804,20 +824,34 @@ export class HUD {
       .join(" ");
     $("flow").textContent = coverage + "　" + c.flow + "× FLOW";
     const ala = $("ala");
-    ala.hidden = p.spec.i !== 9;
+    ala.hidden = !p.spec.tech;
     if (!ala.hidden) {
       ala.dataset.mode = p.lowDrag
         ? "drag"
         : p.wingAngle > 0.35
           ? "load"
           : "auto";
-      ala.textContent = p.lowDrag
-        ? "ALA ACTIVE · LOW DRAG"
-        : p.wingAngle > 0.7
-          ? "ALA · AIRBRAKE"
-          : p.wingAngle > 0.35
-            ? "ALA · DOWNFORCE"
-            : "G · ALA AUTO";
+      ala.textContent =
+        p.spec.detail === "r8"
+          ? p.launch
+            ? "QUATTRO · LAUNCH"
+            : "QUATTRO · GRIP"
+          : p.spec.detail === "spyder" && p.launch
+            ? "HYBRID · E-BOOST"
+            : p.spec.i !== 9
+              ? (p.spec.detail === "huayra" ? "QUAD FLAPS" : "REAR WING") +
+                (p.wingAngle > 0.35
+                  ? " · AIRBRAKE"
+                  : p.wingAngle > 0.12
+                    ? " · DEPLOYED"
+                    : " · AUTO")
+              : p.lowDrag
+                ? "ALA ACTIVE · LOW DRAG"
+                : p.wingAngle > 0.7
+                  ? "ALA · AIRBRAKE"
+                  : p.wingAngle > 0.35
+                    ? "ALA · DOWNFORCE"
+                    : "G · ALA AUTO";
     }
     $("nitrous").hidden = !p.tune.nitro;
     const fill = nitroLevel(p);

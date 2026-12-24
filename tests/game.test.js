@@ -7,8 +7,8 @@ import { defaults } from "../src/ui/HUD.js";
 import { build, dispose } from "../src/cars/CarBuilder.js";
 import { Box3, Scene } from "three";
 
-test("All eleven drivetrains reach their baseline and stop without reversing", () => {
-  assert.equal(roster.length, 11);
+test("All 21 drivetrains reach their baseline and stop without reversing", () => {
+  assert.equal(roster.length, 21);
   for (const s of roster) {
     const p = new VehiclePhysics(s, defaults(s));
     for (let i = 0; i < 5400; i++) p.step(1 / 90, { KeyW: true });

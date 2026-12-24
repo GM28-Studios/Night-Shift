@@ -16,7 +16,7 @@ import { Box3 } from "three";
 const spec = vehicle({ i: 9 });
 test("EVO and Performante inventory use independent slots", () => {
   assert.equal(spec.name, "Huracán EVO");
-  assert.equal(new Set(roster.map((car) => car.i)).size, 11);
+  assert.equal(new Set(roster.map((car) => car.i)).size, roster.length);
   assert.equal(vehicle({ i: 2 }).name, "Huracán Performante");
   const c = new Career();
   c.coins = 4199;

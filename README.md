@@ -1,4 +1,4 @@
-# Slipstream • Night Shift v3.6
+# Slipstream • Night Shift v3.7
 
 A keyboard-driven, four- and five-lane arcade racer with a configurable showroom, solo time trials and private parallel runs for up to four drivers. The highway, cars, decals, lighting and sound are generated locally. No game assets, branded UI or map data from other games are included.
 
@@ -87,9 +87,19 @@ Paint offers center stripes, side flames, Japanese street graphics, a two-tone s
 
 ### Car gallery
 
-Use All Cars, Owned, Supercars, JDM / Euro or Muscle to filter the 11-car roster. Click a tile to inspect a rotating preview. Double-click it or press Enter Garage / Customize to move into the interactive bay. Click Gallery to return. The level and coins button opens Driver settings directly. Previewing a locked model is free. Buy it with the inspector button, then use Drive / Select to launch with the current route settings. Only the host starts a party run.
+Filter the 21-car roster by class or choose All Cars or Owned. Click a tile to inspect a rotating preview. Double-click it or press Enter Garage / Customize to move into the interactive bay. Click Gallery to return. The level and coins button opens Driver settings directly. Previewing a locked model is free. Buy it with the inspector button, then use Drive / Select to launch with the current route settings. Only the host starts a party run.
 
-The Mazda RX-7 Spirit R costs 2,300 coins and features raised projector pods, a carbon wing and a high-revving rotary profile. The Mercedes-AMG GT Black Series costs 4,600 coins and has vertical grille slats, a vented carbon hood, twin wing planes and a flat-plane V8 profile. The first v3.6 load retires the previous slot 8 inventory, parts and upgrades without transferring them to the Mazda or changing coin balances. Slot 9 remains the EVO.
+| Class | Cars | New unlocks in coins |
+| --- | --- | --- |
+| Street / Sport | M4 Competition, RS6 Avant, GR Supra, RX-7 Spirit R | Existing prices |
+| JDM / Euro | GT-R NISMO, 911 GT3 RS, Skyline R34, Impreza 22B | Skyline 3,000 · 22B 2,400 |
+| Muscle | Challenger Redeye, GT500, Camaro ZL1 1LE, Charger Widebody | Ford 4,100 · Chevrolet 3,700 · Charger 3,400 |
+| Supercars | Huracán Performante, Corvette Z06, Huracán EVO, AMG GT Black Series, R8 | R8 7,900 |
+| Hypercars | 918 Spyder, Huayra BC, P1, Agera RS | 11,800 · 13,700 · 14,500 · 15,900 respectively |
+
+Special Tech appears on equipped Supercars and Hypercars. Accelerate from low speed to trigger the R8’s Quattro launch or the 918’s hybrid assist. Quattro also improves wet traction. The 918 and P1 wings and Huayra flaps deploy above 36 m/s, during boost or on a four-second G request. Braking adds air resistance and turning biases the Huayra flaps by side. Factory exhaust preserves the 918 deck outlets and Huayra center cluster. The 22B defaults to Rally gold rims. Speeds, acceleration, audio synthesis and aero behavior are gameplay approximations.
+
+The Mazda RX-7 Spirit R costs 2,300 coins and features raised projector pods, a carbon wing and a high-revving rotary profile. The Mercedes-AMG GT Black Series costs 4,600 coins and has vertical grille slats, a vented carbon hood, twin wing planes and a flat-plane V8 profile. The first v3.6 or newer load retires the previous slot 8 inventory, parts and upgrades without transferring them to the Mazda or changing coin balances. Slot 9 remains the EVO.
 
 Figures are game values. Speed shows the engine-adjusted cap before boost or active aero. The 0–60 time uses a dry standing start with current gearing and shift delays. Handling shows the suspension-adjusted grip coefficient. Braking is initial dry deceleration at 65 m/s. Open Tune to buy stages and return to the gallery to compare. The gallery renders one uncached thumbnail per frame using the existing WebGL context. Garage effects follow master volume.
 
@@ -113,7 +123,7 @@ Party crashes and leaving a timed party via End run each add one heat. At 3 heat
 
 In **Driver → Owner Panel**, choose **Reset Save / Back to Stock** and click again within eight seconds to confirm. This clears career progress, saved paint and parts, profile name and crew, then opens the stock BMW with only the three starter cars available. The owner credential and graphics preferences stay saved. Standard progression stays active across reloads until you choose **Owner Mode → Active**.
 
-Tap **v3.6** five times and enter the owner PIN configured in `src/config.js`, or use the `owner` URL parameter with that PIN. The game removes this parameter and remembers activation for the tab session. In **Driver → Owner panel**, **Owner Mode** controls temporary full inventory, Stage 5 upgrades and testing tools. Turning it off restores earned progression. **Show [OWNER] Badge** independently controls the Garage, leaderboard, floating labels and new chat messages. Hiding the badge does not erase chat history. The host still processes priority claims.
+Tap **v3.7** five times and enter the owner PIN configured in `src/config.js`, or use the `owner` URL parameter with that PIN. The game removes this parameter and remembers activation for the tab session. In **Driver → Owner panel**, **Owner Mode** controls temporary full inventory, Stage 5 upgrades and testing tools. Turning it off restores earned progression. **Show [OWNER] Badge** independently controls the Garage, leaderboard, floating labels and new chat messages. Hiding the badge does not erase chat history. The host still processes priority claims.
 
 **The published PIN is a developer shortcut anyone can use.** Treat badges as cosmetic. For private access set `ownerPin` to an empty string in `src/config.js` and rebuild. The original private Ed25519 credential still works via the footer. The game stores this credential in `shift-owner` on that browser. Clear it and close the tab to sign out. Never commit the private credential. The host checks signatures bound to the room, ID, name and requested plate. Active signed owners have the highest priority, followed by active PIN users, then standard players. Use trusted rooms. A modified client or host can misrepresent local data.
 
@@ -175,7 +185,7 @@ These are gameplay targets. Each car uses a simplified acceleration curve and si
 
 ### Road conditions and handling
 
-Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.6 on every device in the party.
+Pick **Road condition** beside Route on any of the five highways. The host can also choose it in Party. Everyone in a room uses the same condition, even if their local graphics preset hides rain or reflections. Use v3.7 on every device in the party.
 
 | Condition | Run XP and coins | Handling |
 | --- | --- | --- |
@@ -215,7 +225,7 @@ Free-for-all ranks individual session points. Team Co-Op adds all live multiplie
 
 ## Party showroom
 
-With two to four drivers connected, the Garage parks each customized car on a separate pad with crew, visible owner badge, driver name and assigned plate. The host occupies a central spot. Close the lobby panel to inspect your own car again. Saved changes trigger updates immediately, with a 30-second refresh for idle builds. Use v3.6 across the room.
+With two to four drivers connected, the Garage parks each customized car on a separate pad with crew, visible owner badge, driver name and assigned plate. The host occupies a central spot. Close the lobby panel to inspect your own car again. Saved changes trigger updates immediately, with a 30-second refresh for idle builds. Use v3.7 across the room.
 
 ## Host and join
 
@@ -241,7 +251,7 @@ npm run preview
 
 The Node test suite covers steering response, grip, weather bonuses, popup limits, stunt cooldowns, drivetrain limits, mesh bounds, normals and disposal, seeded traffic, lane requests, crash recovery, scoring and pool capacity. The build writes a static site to dist. Production dependencies are bundled into the game. Three.js and its postprocessing stack can trigger Vite's large-chunk advisory. The npm override selects the WebAssembly distribution of Rollup for environments that block native Rollup extensions.
 
-Before releasing a change, test the preview in a fresh profile. Switch all eleven cars, change a plate, reload, then run all five routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
+Before releasing a change, test the preview in a fresh profile. Switch all 21 cars, change a plate, reload, then run all five routes. Confirm audio starts after a click, C changes views, F produces a flash and B banks a live combo. Test a full room across the networks you plan to use. Check the fifth join is rejected and host exit returns guests to solo.
 
 ## GitHub Pages
 

@@ -1372,3 +1372,50 @@ aside .row {
   font-size: min(7cqw, 12px);
   letter-spacing: 0;
 }
+
+.graphicsToast {
+  pointer-events: none;
+  padding: 10px 14px;
+  color: var(--mint);
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 12px;
+  animation: tuneNotice 5s both;
+}
+#garage > .graphicsToast {
+  position: absolute;
+  top: 10vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  z-index: 5;
+}
+@keyframes tuneNotice {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  90% {
+    opacity: 1;
+  }
+}
+
+#filters {
+  flex-wrap: wrap;
+}
+#filters button {
+  padding: 7px 5px;
+  font-size: clamp(10px, 0.84vw, 14px);
+}
+#collection #cars small {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+}
+@media (max-width: 680px) {
+  #filters {
+    flex-wrap: nowrap;
+  }
+}

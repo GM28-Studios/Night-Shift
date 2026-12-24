@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { roster, matches, prices } from "../src/cars/CarCatalog.js";
 import { Career } from "../src/Career.js";
-import { measurements } from "../src/physics/VehiclePhysics.js";
+import { measurements, VehiclePhysics } from "../src/physics/VehiclePhysics.js";
 import { restoreBuilds } from "../src/ui/HUD.js";
 import { appearance } from "../src/network/Motion.js";
 import { SoundEngine } from "../src/audio/SoundEngine.js";
@@ -11,8 +11,8 @@ test("Gallery filters match starter access, class and owner inventory", () => {
   const group = (k) =>
     roster.filter((s) => matches(s, k, c.access)).map((s) => s.i);
   assert.deepEqual(group("owned"), [0, 1, 6]);
-  assert.deepEqual(group("muscle"), [4]);
-  assert.ok(group("euro").includes(8) && group("super").includes(10));
+  assert.deepEqual(group("muscle"), [4, 11, 12, 13]);
+  assert.ok(group("euro").includes(14) && group("super").includes(10));
   c.full = true;
   assert.deepEqual(group("owned"), group("all"));
   for (const s of roster) {
@@ -83,4 +83,52 @@ test("Every factory voice starts with finite harmonics and swaps override it", (
   audio.start(8, 4);
   assert.equal(audio.index, 4);
   audio.stop();
+});
+
+test("Class sizes, prices, gold rims and technology stay within roster rules", () => {
+  for (const [key, count] of Object.entries({
+    street: 4,
+    euro: 4,
+    muscle: 4,
+    super: 5,
+    hyper: 4,
+  }))
+    assert.equal(roster.filter((s) => s.group === key).length, count);
+  for (const s of roster) {
+    const premium = ["super", "hyper"].includes(s.group);
+    if (s.i >= 11)
+      assert.ok(
+        premium
+          ? s.price >= 7500 && s.price <= 16000
+          : s.price >= 2000 && s.price <= 5500,
+      );
+    if (!premium) {
+      assert.ok(!s.tech);
+      const car = new VehiclePhysics(s, {});
+      car.deploy();
+      assert.equal(car.drsTime, 0);
+    }
+  }
+  assert.equal(appearance({ rim: 3, i: 15 }).rim, 3);
+});
+test("R8 and 918 launch assistance fades and Quattro preserves wet traction", () => {
+  for (const spec of roster.filter((s) =>
+    ["r8", "spyder"].includes(s.detail),
+  )) {
+    const car = new VehiclePhysics(spec, { condition: "wet" });
+    const base = new VehiclePhysics(
+      { ...spec, detail: null, tech: null },
+      { condition: "wet" },
+    );
+    car.step(0.01, { KeyW: true });
+    base.step(0.01, { KeyW: true });
+    assert.ok(car.v > base.v);
+    car.v = base.v = 40;
+    for (let i = 0; i < 18; i++) {
+      car.step(0.01, { KeyW: true, KeyD: true });
+      base.step(0.01, { KeyW: true, KeyD: true });
+    }
+    assert.equal(car.launch, false);
+    if (spec.detail === "r8") assert.ok(car.vx > base.vx);
+  }
 });

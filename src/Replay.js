@@ -42,7 +42,9 @@ export class HistoryBuffer {
           ...g.root.position.toArray(),
           ...g.root.quaternion.toArray(),
           g.root.userData.red.emissiveIntensity,
-          -(g.root.userData.activeWing?.rotation.x ?? -0.21),
+          g.root.userData.aeroYaw ?? 0,
+          g.root.userData.aeroAngle ??
+            -(g.root.userData.activeWing?.rotation.x ?? -0.21),
         ]);
     this.frames.push({
       time,

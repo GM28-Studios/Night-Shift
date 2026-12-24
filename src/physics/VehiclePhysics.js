@@ -73,13 +73,25 @@ export class VehiclePhysics {
     }
   }
   deploy() {
-    if (this.spec.i === 9) this.drsTime = 4;
+    if (this.spec.tech && this.spec.detail !== "r8") this.drsTime = 4;
   }
   updateWing(dt, k, braking) {
-    if (this.spec.i !== 9) return 0;
+    if (!this.spec.tech || this.spec.detail === "r8") return 0;
     this.drsTime = Math.max(0, this.drsTime - dt);
     const turn = Math.abs(this.steering) > 0.56 || Math.abs(this.vx) > 5;
     const load = this.v > 6 && (braking || k.Space || turn);
+    if (this.spec.i !== 9) {
+      const deployed = this.v > 36 || this.drsTime > 0 || this.nitro > 0;
+      const angle = load
+        ? braking || k.Space
+          ? 0.88
+          : 0.54
+        : deployed
+          ? 0.27
+          : 0.018;
+      this.wingAngle += (angle - this.wingAngle) * -Math.expm1(-dt * 8);
+      return 0;
+    }
     const straight = this.v > 60 && Math.abs(this.steering) < 0.18;
     const request = !load && (straight || this.nitro > 0 || this.drsTime > 0);
     const target = load
@@ -114,7 +126,12 @@ export class VehiclePhysics {
     this.recharge = Math.max(0, (this.recharge || 0) - dt);
     this.shift = Math.max(0, (this.shift || 0) - dt);
     const dragRelief = this.updateWing(dt, k, k.KeyS || k.ArrowDown);
-    const downforce = s.i === 9 ? Math.max(0, this.wingAngle - 0.21) : 0;
+    const downforce = s.tech ? Math.max(0, this.wingAngle - 0.21) : 0;
+    const quattro = s.detail === "r8";
+    const launchGain = quattro ? 0.21 : s.detail === "spyder" ? 0.36 : 0;
+    const surge = launchGain * Math.max(0, 1 - this.v / 32);
+    this.launch =
+      surge > 0 && !!(k.KeyW || k.ArrowUp) && !(k.KeyS || k.ArrowDown);
     const ratio = 1 + engine * 0.045,
       max =
         (1 + 0.035 * dragRelief) *
@@ -133,7 +150,7 @@ export class VehiclePhysics {
       ),
     );
     const stopping =
-      17 *
+      (s.braking ?? 17) *
       (1 + downforce * 0.22) *
       (1 + brakes * (0.045 + 0.025 * Math.min(1, this.v / 65))) *
       (1 - (this.heat * 0.19) / (1 + brakes * 0.35));
@@ -148,7 +165,9 @@ export class VehiclePhysics {
               : k.Space
                 ? -7
                 : throttle
-                  ? (this.shift ? 0 : s.accel + (this.nitro ? 12 : 0)) *
+                  ? (this.shift
+                      ? 0
+                      : s.accel * (1 + surge) + (this.nitro ? 12 : 0)) *
                     ratio *
                     (1 - (0.92 - 0.035 * dragRelief) * (this.v / max) ** 2)
                   : -1.8),
@@ -170,7 +189,8 @@ export class VehiclePhysics {
     );
     const highSpeed = speedFraction ** 2 * (3 - 2 * speedFraction);
     const traction =
-      this.surface.grip + (1 - this.surface.grip) * suspension * 0.11;
+      this.surface.grip +
+      (1 - this.surface.grip) * (suspension * 0.11 + (quattro ? 0.38 : 0));
     const { sensitivity = 1, stiffness = 1 } = t.controls || {};
     const inputRate = steer
       ? (t.persona === 0 ? 26 : 30) * sensitivity * (1 + 0.035 * suspension)
@@ -187,13 +207,19 @@ export class VehiclePhysics {
       Math.min(0.5 * this.v, lock) *
       Math.sqrt(s.grip * slide) *
       (1 - (1 - traction) * 0.32 * Math.abs(this.steering));
-    const settling = steer ? 1 : 1 + (aero * 0.12 * this.v) / max;
+    const settling = steer
+      ? 1
+      : 1 +
+        (s.detail === "charger" ? 0.22 * highSpeed : 0) +
+        (aero * 0.12 * this.v) / max;
     // Steering input recenters quickly even when the tires still carry lateral speed.
     const rate =
       (steer ? 48 / Math.sqrt(stiffness) : 28 * stiffness) *
       s.grip *
       (1 + suspension * 0.045) *
-      (s.i === 9 ? 1.09 + downforce * 0.18 : 1) *
+      (s.i === 9
+        ? 1.09 + downforce * 0.18
+        : 1 + downforce * 0.22 + (quattro ? surge * 0.45 : 0)) *
       slide *
       settling *
       traction ** (1.4 + 0.55 * highSpeed);

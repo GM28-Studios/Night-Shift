@@ -6,7 +6,7 @@ import { Peer } from "peerjs";
 import { verify, proofFor } from "./Owner.js";
 import { PlateRegistry, plateText } from "./PlateRegistry.js";
 import { motion, appearance } from "./Motion.js";
-const prefix = "slipstream-ns-v36-";
+const prefix = "slipstream-ns-v37-";
 const payload = (code, id, d) =>
   JSON.stringify([code, id, d.name, d.requested]);
 let lastProof = new Map();
