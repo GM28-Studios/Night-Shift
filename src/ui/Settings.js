@@ -112,6 +112,11 @@ export function configure(gl, change) {
         input.previousElementSibling.textContent =
           field === "scale" ? options.scale + "×" : options[field] + "%";
     }
+    const volume = get("pauseVolume");
+    if (volume) {
+      volume.value = options.volume;
+      volume.previousElementSibling.value = options.volume + "%";
+    }
     try {
       localStorage.setItem("shift-graphics", JSON.stringify(options));
     } catch {}
@@ -139,6 +144,13 @@ export function configure(gl, change) {
           : field === "weather"
             ? e.target.value
             : +e.target.value;
+      sync();
+      change();
+    };
+  const volume = get("pauseVolume");
+  if (volume)
+    volume.oninput = () => {
+      options.volume = +volume.value;
       sync();
       change();
     };
@@ -176,7 +188,11 @@ export function steeringControls(get) {
         input.previousElementSibling.value = input.value + "%";
       }
     }
-    for (const parent of ["garageControls", "liveControls"]) {
+    for (const parent of [
+      "garageControls",
+      "liveControls",
+      ...(key === "sensitivity" ? ["pauseControls"] : []),
+    ]) {
       const label = document.createElement("label");
       label.textContent =
         key === "sensitivity" ? "Steering Sensitivity" : "Steering Stiffness";

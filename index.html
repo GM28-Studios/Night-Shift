@@ -42,6 +42,7 @@
       <header>
         <strong><i>///</i> SLIPSTREAM</strong><small>NIGHT SHIFT</small
         ><button id="career"></button
+        ><span id="testerBadge" class="tester" hidden>[TESTER]</span
         ><button id="identity" hidden class="crown"></button
         ><button id="crewBadge" hidden></button
         ><button class="offline">Download Offline HTML</button
@@ -119,16 +120,28 @@
       <details id="liveRadio">
         <summary>Live radio stations</summary>
         <div class="row radioDial">
-          <button id="radioPrev" type="button" aria-label="Previous station">‹</button>
+          <button id="radioPrev" type="button" aria-label="Previous station">
+            ‹
+          </button>
           <div aria-live="polite">
             <strong id="radioName"></strong>
             <small id="radioGenre"></small>
           </div>
-          <button id="radioNext" type="button" aria-label="Next station">›</button>
+          <button id="radioNext" type="button" aria-label="Next station">
+            ›
+          </button>
         </div>
-        <a id="radioHomepage" target="_blank" rel="noopener noreferrer">Open station website ↗</a>
+        <a id="radioHomepage" target="_blank" rel="noopener noreferrer"
+          >Open station website ↗</a
+        >
         <form id="radioSearch" class="row">
-          <input id="radioQuery" type="search" maxlength="80" aria-label="Station name" placeholder="Search live stations" />
+          <input
+            id="radioQuery"
+            type="search"
+            maxlength="80"
+            aria-label="Station name"
+            placeholder="Search live stations"
+          />
           <button>Search</button>
         </form>
         <div id="radioStatus" role="status"></div>
@@ -151,6 +164,7 @@
       <div id="player"></div>
     </section>
     <section id="run" hidden>
+      <button id="pauseButton" aria-label="Pause">Ⅱ</button>
       <div id="board" class="glass"></div>
       <button id="ability"></button>
       <div id="flow"></div>
@@ -188,9 +202,21 @@
     <canvas id="rearMirror" width="384" height="96" hidden></canvas>
     <dialog id="pause" class="glass">
       <h2 id="pauseTitle">Paused</h2>
-      <button id="continueRun" class="primary">Resume</button
-      ><button class="offline">Download Offline HTML</button
-      ><button id="endRun">End run</button>
+      <dl id="pauseStats"></dl>
+      <div id="pauseControls">
+        <label
+          >Master volume<output></output
+          ><input type="range" id="pauseVolume" min="0" max="100"
+        /></label>
+      </div>
+      <div class="pauseActions">
+        <button id="continueRun" class="primary">▶ Resume drive</button>
+        <button id="restartRun">↻ Restart run</button>
+        <button id="pauseSettings">⚙ Settings</button>
+        <button id="returnGarage">⌂ Return to garage</button>
+      </div>
+      <button id="endRun">Finish and view results</button>
+      <button class="offline">Download Offline HTML</button>
     </dialog>
     <dialog id="replay" class="glass">
       <div class="row">
@@ -218,6 +244,18 @@
         <button id="dismiss">Done</button>
       </div>
       <div id="garageControls"></div>
+      <form id="testerForm" class="row">
+        <label
+          >Tester Code<input
+            id="testerCode"
+            type="password"
+            autocomplete="off"
+            required
+        /></label>
+        <button>Activate tester</button>
+      </form>
+      <button id="exitTester" hidden>Return to normal profile</button>
+      <p id="testerStatus" role="status"></p>
       <label
         >Graphics<select id="preset">
           <option value="auto">Auto · Adaptive</option>

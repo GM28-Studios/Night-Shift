@@ -3,10 +3,12 @@ import { roster } from "../cars/CarCatalog.js";
 export { roster };
 export function vehicle(t) {
   const base = roster[t.i] ?? roster[0];
-  if (!t.swap) return base;
+  const width = base.width + (t.kit >= 2 ? 0.19 : 0);
+  if (!t.swap) return width === base.width ? base : { ...base, width };
   const engine = roster[[0, 0, 3, 2, 4][t.swap]];
   return {
     ...base,
+    width,
     engine: engine.engine,
     hp: engine.hp,
     accel: (engine.accel + base.accel) / 2,

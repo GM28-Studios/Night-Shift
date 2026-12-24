@@ -64,7 +64,7 @@ test("Explicit presets and advanced graphics locks take priority", () => {
 });
 
 test("Performance persists after finish, preserves audio and shake, and Auto can be restored", (t) => {
-  const fields = {};
+  const fields = { pauseVolume: { previousElementSibling: {} } };
   let stored = JSON.stringify({ ...preset("auto"), volume: 31, shake: 45 });
   for (const [key, value] of Object.entries({
     document: { getElementById: (id) => (fields[id] ??= {}) },

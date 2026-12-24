@@ -32,7 +32,8 @@ const stockCareer = () => ({
   standardProgression: false,
 });
 export class Career {
-  constructor(storage) {
+  constructor(storage, tester = false) {
+    this.tester = tester;
     this.storage = storage;
     this.unsaved = !storage;
     let saved;
@@ -45,6 +46,10 @@ export class Career {
     if (saved && !saved.garageVersion) {
       delete this.owned.car8;
       delete this.upgrades[8];
+      this.save();
+    }
+    if (tester && !saved?.tester) {
+      this.coins += 50000;
       this.save();
     }
     for (const levels of Object.values(this.upgrades)) levels[3] ??= 0;
@@ -64,7 +69,11 @@ export class Career {
     this.save();
   }
   get access() {
-    return this.full ? allItems : this.owned;
+    return this.full
+      ? allItems
+      : this.tester
+        ? { ...this.owned, map3: true, map4: true }
+        : this.owned;
   }
   levels(i) {
     return this.full ? [5, 5, 5, 5] : this.upgrades[i] || [0, 0, 0, 0];

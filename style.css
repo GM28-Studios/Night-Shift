@@ -1467,3 +1467,72 @@ aside .row {
     flex-wrap: nowrap;
   }
 }
+
+.tester {
+  color: #5fe6ff;
+  font-weight: 750;
+}
+#pauseButton {
+  position: absolute;
+  right: 3%;
+  top: 4%;
+}
+#pause {
+  box-sizing: border-box;
+  width: min(540px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  border-color: #88e5f849;
+  border-radius: 4px 24px 4px 24px;
+  background: linear-gradient(140deg, #17243bf5, #080c18ee);
+  box-shadow: 0 24px 90px #000b;
+  backdrop-filter: blur(16px);
+}
+#pause::backdrop {
+  background: #040811b8;
+  backdrop-filter: blur(7px);
+}
+#pauseStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#pauseStats div {
+  background: #090e1b88;
+  border-left: 2px solid #79dce77a;
+  padding: 9px;
+}
+#pauseStats dt {
+  font-size: 11px;
+  color: #a9b8d5;
+}
+#pauseStats dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+#pauseControls,
+.pauseActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#pauseControls label {
+  min-width: 0;
+}
+#pauseControls input {
+  width: 100%;
+}
+#pauseControls output {
+  margin-left: 6px;
+}
+.pauseActions {
+  margin-block: 12px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  #pause {
+    background: #10192b;
+  }
+  #pause::backdrop {
+    backdrop-filter: none;
+  }
+}

@@ -22,6 +22,7 @@ export function appearance(v = {}) {
     ride: 80,
     camber: 10,
     rim: 3,
+    kit: 3,
     visor: 11,
     shell: 3,
   }))

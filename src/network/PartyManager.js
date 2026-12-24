@@ -6,7 +6,7 @@ import { Peer } from "peerjs";
 import { verify, proofFor } from "./Owner.js";
 import { PlateRegistry, plateText } from "./PlateRegistry.js";
 import { motion, appearance } from "./Motion.js";
-const prefix = "slipstream-ns-v37-";
+const prefix = "slipstream-ns-v38-";
 const payload = (code, id, d) =>
   JSON.stringify([code, id, d.name, d.requested]);
 let lastProof = new Map();
@@ -40,6 +40,7 @@ function driver(p) {
   d.requested = plateText(p.requested ?? p.plate);
   d.plate = plateText(p.plate);
   d.owner = !!p.owner;
+  d.tester = !!p.tester && !d.owner && !p.active;
   d.priority = p.active ? 1 : 0;
   d.look = appearance(p.look || {});
   return d;
@@ -335,14 +336,15 @@ export class PartyManager {
       });
     else this.send("flash", a);
   }
-  start(settings) {
-    if (!this.host || this.started) return;
+  start(settings, restart = false) {
+    if (!this.host || (this.started && !restart)) return;
     this.started = true;
     this.contacts = new Map();
     this.team = !!settings.team;
     this.run = this.now + (this.peer ? 4500 : 3100);
     this.broadcast("start", {
       ...settings,
+      restart,
       grid: [this.id, ...this.connections.keys()],
       condition: conditionKey(settings.condition),
       seed: crypto.getRandomValues(new Uint32Array(1))[0],

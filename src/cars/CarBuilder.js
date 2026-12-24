@@ -463,6 +463,18 @@ export function build(s, t) {
       B(dark, 0.026, 0.14, 0.29, a * 0.19, 0.205, l - 0.04);
   if (t.split) B(carbon, w * 2.05, 0.052, 0.44, 0, 0.148, -l + 0.09, 0.025);
   const titanium = t.exhaust === 1 ? mat(0x758dea, 0.92, 0.16) : null;
+  addBodyKit(body, t.kit, {
+    w,
+    l,
+    ax,
+    belt,
+    paint,
+    carbon,
+    dark,
+    silver,
+    B,
+    bar,
+  });
   const wheels = [],
     pipes = [],
     vanes = [];
@@ -830,7 +842,7 @@ export function build(s, t) {
       wheels.push(wheel);
       const cam = (q * t.camber * Math.PI) / 180;
       wheel.position.set(
-        x * 0.911,
+        x * 0.911 + q * ((t.kit || 0) >= 2 ? 0.095 : 0),
         0.338 * Math.cos(cam) + 0.123 * Math.abs(Math.sin(cam)),
         z,
       );
@@ -1614,3 +1626,92 @@ const details = {
     }
   },
 };
+
+function addBodyKit(
+  body,
+  kit,
+  { w, l, ax, belt, paint, carbon, dark, silver, B, bar },
+) {
+  if (!kit) return;
+  const wide = kit >= 2,
+    track = kit === 3;
+  B(
+    carbon,
+    2 * w + 0.08,
+    0.048,
+    track ? 0.59 : 0.37,
+    0,
+    0.135,
+    -l + 0.105,
+    0.018,
+  );
+  B(carbon, 1.57, 0.12, 0.32, 0, 0.213, l - 0.045, 0.038);
+  for (const side of [-1, 1]) {
+    const x = side * w;
+    B(
+      carbon,
+      wide ? 0.186 : 0.116,
+      0.089,
+      ax * 1.64,
+      x,
+      0.147,
+      0,
+      0.033,
+    ).rotation.y = side * 0.018;
+    B(dark, 0.39, 0.086, 0.26, 0.78 * x, 0.195, l - 0.058, 0.036);
+    if (!wide) continue;
+    for (const axle of [-ax, ax]) {
+      const point = (angle) => [
+        side * (w + 0.04 + 0.038 * Math.sin(angle)),
+        0.34 + 0.426 * Math.sin(angle),
+        axle + 0.455 * Math.cos(angle),
+      ];
+      for (let segment = 0; segment < 12; segment++) {
+        const angle = (segment * Math.PI) / 12;
+        bar(body, paint, point(angle), point(angle + Math.PI / 12), 0.075);
+        if (segment % 3 === 1) {
+          const [px, py, pz] = point(angle);
+          B(silver, 0.023, 0.026, 0.025, px + side * 0.076, py, pz, 0.007);
+        }
+      }
+      if (track)
+        for (let slot = 0; slot < 4; slot++) {
+          B(
+            dark,
+            0.199,
+            0.032,
+            0.052,
+            x * 0.844,
+            Math.max(0.77, belt) + 0.055,
+            axle - 0.14 + slot * 0.078,
+            0.009,
+          ).rotation.x = 0.2;
+        }
+    }
+    for (let plane = 0; plane < (track ? 3 : 1); plane++) {
+      const canard = B(
+        carbon,
+        track ? 0.29 : 0.17,
+        0.038,
+        track ? 0.4 : 0.26,
+        x * 1.014,
+        0.273 + 0.104 * plane,
+        -l + 0.183,
+        0.014,
+      );
+      canard.rotation.set(-0.27, side * 0.24, side * 0.21);
+    }
+    for (let fin = 0; fin < (track ? 5 : 3); fin++) {
+      B(
+        carbon,
+        0.032,
+        track ? 0.156 : 0.098,
+        track ? 0.51 : 0.26,
+        side * (0.101 + 0.15 * fin),
+        0.145,
+        l - 0.072,
+        0.008,
+      ).rotation.x = -0.16;
+    }
+  }
+}

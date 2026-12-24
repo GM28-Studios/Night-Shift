@@ -1,3 +1,4 @@
+import { testerCode, exitTester } from "./QA.js";
 import { portraits } from "./ui/Thumbnails.js";
 import { Paddock, spin } from "./cars/Paddock.js";
 import { cluster, rearView } from "./ui/Instruments.js";
@@ -271,7 +272,8 @@ const { options: graphics, finishSample } = configure(
     if (lite) graphics.bloom = false;
     resolution = graphics.scale;
     resize();
-    if (audio.master) audio.master.gain.value = 0.005 * graphics.volume;
+    if (audio.master)
+      audio.master.gain.value = freezeAt ? 0 : 0.005 * graphics.volume;
   },
 );
 if (lite) {
@@ -306,6 +308,7 @@ let clicks = 0,
   initialCoins = 0,
   initialXP = 0;
 async function unlock(secret) {
+  if (career.tester) return;
   if (await authenticate(secret)) {
     hud.owner = true;
     career.full = !career.standardProgression;
@@ -329,6 +332,34 @@ if (secret) {
   url.searchParams.delete("owner");
   history.replaceState(null, "", url);
 }
+if (url.searchParams.has("test")) {
+  url.searchParams.delete("test");
+  history.replaceState(null, "", url);
+}
+$("testerForm").hidden = career.tester;
+$("exitTester").hidden = !career.tester;
+$("testerForm").onsubmit = (event) => {
+  event.preventDefault();
+  if (mode !== "garage") {
+    $("testerStatus").textContent = "Return to the garage to switch profiles.";
+    return;
+  }
+  if ($("testerCode").value.trim() !== testerCode) {
+    $("testerStatus").textContent = "Invalid tester code.";
+    return;
+  }
+  const target = new URL(location.href);
+  target.searchParams.set("test", testerCode);
+  location.assign(target.href);
+};
+$("exitTester").onclick = () => {
+  if (mode !== "garage") {
+    $("testerStatus").textContent = "Return to the garage to switch profiles.";
+    return;
+  }
+  exitTester(sessionStorage);
+  location.reload();
+};
 unlock(secret);
 $("version").onclick = () => {
   if (++clicks === 5) {
@@ -517,6 +548,7 @@ function start(data) {
     condition: data.condition,
     four: data.route === 3,
   });
+  player.peakSpeed = 0;
   if (data.team && data.grid?.length > 1) {
     const slot = data.grid.indexOf(party.id);
     player.x =
@@ -669,6 +701,8 @@ function handle(type, v) {
       }
       break;
     case "start":
+      if (v.restart && mode !== "garage") garage();
+      party.started = true;
       start(v);
       break;
     case "order":
@@ -697,6 +731,7 @@ function telemetry() {
     crew: career.crew,
     live: combo?.chain || 0,
     owner: !!hud.owner && hud.badge,
+    tester: career.tester,
     active: !!hud.owner && career.full,
     look: {
       ...hud.tune,
@@ -813,6 +848,7 @@ if (invite) {
 }
 function closeMenus() {
   if (clip.active) clip.close();
+  $("graphics").close();
   $("pause").close();
   if (freezeAt && session) {
     const elapsed = Date.now() - freezeAt;
@@ -832,6 +868,8 @@ function menu(replay) {
     $("pauseTitle").textContent = party.peer
       ? "Party · Run continues"
       : "Paused";
+    hud.pauseStats(player, combo, session);
+    $("restartRun").disabled = $("endRun").disabled = !party.host;
     $("pause").showModal();
   }
   keys = {};
@@ -845,18 +883,36 @@ $("pause").oncancel = (e) => {
   e.preventDefault();
   closeMenus();
 };
+$("pauseButton").onclick = () => {
+  if (mode === "run") menu(false);
+};
+$("pauseSettings").onclick = () => $("graphics").showModal();
+$("restartRun").onclick = () => {
+  if (!party.host || mode !== "run") return;
+  const { route, density, duration, condition, team } = session;
+  party.start({ route, density, duration, condition, team }, true);
+};
 $("endRun").onclick = () => {
+  if (!party.host) return;
   closeMenus();
   if (party.peer && session.duration) recordPenalty();
-  if (party.host) party.broadcast("finish");
+  party.broadcast("finish");
+};
+$("returnGarage").onclick = () => {
+  closeMenus();
+  if (party.peer && session.duration) recordPenalty();
+  if (party.host) party.broadcast("garage");
   else {
     party.leave();
     garage();
     hud.show("Left party", true);
   }
 };
-$("radio").addEventListener("focusin", () => { keys = {}; });
+$("radio")?.addEventListener("focusin", () => {
+  keys = {};
+});
 window.onkeydown = (e) => {
+  if ($("graphics").open) return;
   if (clip.active || $("pause").open) {
     if (e.code === "Escape" || e.code === "KeyV") {
       e.preventDefault();
@@ -864,7 +920,7 @@ window.onkeydown = (e) => {
     }
     return;
   }
-  if ($("radio").contains(e.target)) return;
+  if ($("radio")?.contains(e.target)) return;
   if (
     mode === "run" &&
     e.code === "Tab" &&
@@ -941,6 +997,7 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => (keys[e.code] = false);
 window.onblur = () => (keys = {});
+let lastPauseRefresh = 0;
 function drive(dt) {
   const t = (party.now - session.start) / 1000,
     p = player;
@@ -1106,6 +1163,11 @@ function drive(dt) {
     Math.max(0, fireTime),
     !!(keys.KeyS || keys.ArrowDown),
   );
+  p.peakSpeed = Math.max(p.peakSpeed, p.v);
+  if ($("pause").open && now >= lastPauseRefresh + 250) {
+    lastPauseRefresh = now;
+    hud.pauseStats(p, combo, session);
+  }
   hud.tick(p, combo, remaining);
 }
 let testStart,
@@ -1114,6 +1176,10 @@ let testStart,
   nextFrame = 0,
   warmed = false;
 $("test").onclick = () => {
+  if (mode !== "garage") {
+    $("report").textContent = "Run the benchmark from the garage.";
+    return;
+  }
   if (party.peer) {
     $("report").textContent = "Leave the party to run the solo benchmark.";
     return;

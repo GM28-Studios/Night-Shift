@@ -44,6 +44,7 @@ export class SoundEngine {
     if (swap) i = [0, 0, 3, 2, 4][swap];
     this.index = i;
     this.previousGear = 1;
+    this.lastLimiterBeat = -1;
     const c = this.ctx;
     this.running = [];
     const [limit, cyl, waves, harmonic, cutoff] = voices[i];
@@ -52,6 +53,7 @@ export class SoundEngine {
       const osc = c.createOscillator(),
         amp = c.createGain(),
         f = c.createBiquadFilter();
+      f.type = "lowpass";
       f.frequency.value = cutoff * [1, 1.3, 0.74, 1.55, 2][exhaust];
       f.Q.value = [1, 1.7, 2, 0.85, 2.3][exhaust];
       osc.type = waves[j] || "sine";
@@ -59,7 +61,7 @@ export class SoundEngine {
       osc.connect(f).connect(amp).connect(this.master);
       osc.start();
       this.running.push(osc);
-      return { osc, amp, ratio };
+      return { osc, amp, ratio, filter: f, cutoff };
     });
     this.scrub = this.burst(1400, 0, 0, true);
   }
@@ -177,10 +179,33 @@ export class SoundEngine {
       this.index === 15
         ? 1 + 0.28 * Math.sin(t * p.rpm * 145) + 0.13 * Math.sin(t * p.rpm * 75)
         : 1;
-    this.tones.forEach(({ osc, amp, ratio }, j) => {
-      osc.frequency.setTargetAtTime(this.base * ratio * p.rpm, t, 0.052);
+    const limiter = revLimiter(t, p.rpm, gas && !p.shift);
+    if (limiter.cut && limiter.beat !== this.lastLimiterBeat) {
+      this.lastLimiterBeat = limiter.beat;
+      this.burst(275, 0.22, 0.08);
+    }
+    this.tones.forEach(({ osc, amp, ratio, filter, cutoff }, j) => {
+      const drift = Math.sin(t * (7 + j * 1.91) + j) * (0.003 + 0.001 * j);
+      osc.frequency.setTargetAtTime(
+        this.base * ratio * limiter.rpm * (1 + drift),
+        t,
+        limiter.cut ? 0.012 : 0.047,
+      );
+      const load = gas ? 1 : 0.48;
+      const speed = Math.min(1, Math.max(0, p.v / 100));
+      filter.frequency.setTargetAtTime(
+        cutoff * load * (1 - 0.46 * speed) * (limiter.cut ? 0.75 : 1),
+        t,
+        0.075,
+      );
+      filter.Q.setTargetAtTime(
+        0.55 + (gas ? 0.48 : 0.08) + 0.24 * speed,
+        t,
+        0.12,
+      );
       amp.gain.setTargetAtTime(
-        rumble *
+        (limiter.cut ? 0.42 : 1) *
+          rumble *
           (gas ? 0.17 : 0.065) *
           (j === 2 && this.index === 17 && p.launch ? 1.8 : 1) *
           (this.index === 8
@@ -213,4 +238,11 @@ export class SoundEngine {
     this.running = [];
     this.gas = false;
   }
+}
+
+export function revLimiter(time, rpm, throttle) {
+  const beat = Math.floor(time * 8);
+  if (!throttle || rpm < 0.985) return { rpm, beat, cut: false };
+  const phase = time * 8 - beat;
+  return { rpm: 0.96 + 0.04 * (1 - phase), beat, cut: phase < 0.37 };
 }

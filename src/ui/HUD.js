@@ -1,3 +1,4 @@
+import { testerProfile } from "../QA.js";
 import { matches } from "../cars/CarCatalog.js";
 import { measurements } from "../physics/VehiclePhysics.js";
 import { visors } from "../cars/CarBuilder.js";
@@ -14,10 +15,17 @@ import {
   GARAGE_SAVE_KEY,
 } from "../Career.js";
 let store;
+let tester = false;
 try {
-  store = window.localStorage;
+  const url = new URL(window.location.href);
+  const profile = testerProfile(
+    url,
+    window.sessionStorage,
+    window.localStorage,
+  );
+  ({ storage: store, enabled: tester } = profile);
 } catch {}
-export const career = new Career(store);
+export const career = new Career(store, tester);
 export const $ = (id) => document.getElementById(id);
 const stockName = () => "Driver" + Math.floor(Math.random() * 999);
 const el = (tag, text, parent) => {
@@ -29,6 +37,7 @@ const el = (tag, text, parent) => {
 export function defaults(s) {
   return {
     color: s.color,
+    kit: 0,
     finish: 0,
     swap: 0,
     blower: false,
@@ -114,6 +123,16 @@ const panels = {
     ["cleanGlass", "No Banner (Clean Glass)", "checkbox"],
     ["hood", "Carbon fiber hood", "checkbox"],
     ["split", "Splitter & canards", "checkbox"],
+    [
+      "kit",
+      "Body kit",
+      [
+        "Stock OEM",
+        "Street Carbon",
+        "Widebody Flare",
+        "Time Attack / GT Track",
+      ],
+    ],
     ["wing", "Rear aero", ["Ducktail", "GT swan-neck"]],
     ["tint", "Glass transmission %", 100, 5],
     ["plate", "License plate", "text", 8],
@@ -149,7 +168,7 @@ export class HUD {
     } catch {}
     let data;
     try {
-      data = JSON.parse(localStorage.getItem(GARAGE_SAVE_KEY));
+      data = JSON.parse(store?.getItem(GARAGE_SAVE_KEY));
     } catch {}
     this.builds = restoreBuilds(data);
     this.plate = data?.plate ?? data?.builds?.[data.i]?.plate ?? "SHIFT";
@@ -284,7 +303,7 @@ export class HUD {
   }
   save() {
     try {
-      localStorage.setItem(
+      store?.setItem(
         GARAGE_SAVE_KEY,
         JSON.stringify({
           garageVersion: 2,
@@ -335,6 +354,7 @@ export class HUD {
       ? "[" + c.crew.tag + "] " + $("nick").value
       : "";
     $("crewBadge").style.color = c.crew?.color || "";
+    $("testerBadge").hidden = !career.tester;
     $("identity").hidden = !this.owner || !this.badge;
     $("identity").textContent =
       "♛ [OWNER] " + $("nick").value + " • " + this.activePlate;
@@ -715,6 +735,29 @@ export class HUD {
     this.pending = [];
     $("events").replaceChildren();
   }
+  pauseStats(player, combo, session) {
+    const values = [
+      ["Current score", (combo.total + combo.chain).toLocaleString()],
+      ["Active combo", combo.mult + "×"],
+      ["Top speed", Math.round(player.peakSpeed / 0.44704) + " MPH"],
+      ["Near misses", combo.nearMissCount],
+      ["Route", $("route").options[session.route]?.textContent.split(" • ")[0]],
+      [
+        "Weather",
+        $("condition").selectedOptions[0]?.textContent.split(" · ")[0],
+      ],
+    ];
+    const list = $("pauseStats");
+    const signature = JSON.stringify(values);
+    if (list.dataset.signature === signature) return;
+    list.dataset.signature = signature;
+    list.replaceChildren();
+    for (const [label, value] of values) {
+      const cell = el("div", "", list);
+      el("dt", label, cell);
+      el("dd", String(value), cell);
+    }
+  }
   graphicsToast() {
     const results = $("results");
     const toast = el(
@@ -795,6 +838,8 @@ export class HUD {
         el("b", "#" + (i + 1) + " ", row);
         if (d.crew)
           el("span", "[" + d.crew.tag + "] ", row).style.color = d.crew.color;
+        if (d.tester && !d.owner)
+          el("span", "[TESTER] ", row).className = "tester";
         if (d.owner) el("span", "♛ [OWNER] ", row).className = "crown";
         el("b", d.name + " · " + d.model + " ", row);
         el("em", d.plate, row);

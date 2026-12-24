@@ -70,6 +70,7 @@ test("Swaps, vinyl and exhaust survive transmission with finite normals", () => 
           i: spec.i,
           brakes: 5,
           rim: i % 4,
+          kit: i % 4,
           swap: 4,
           blower: true,
           cleanGlass: true,

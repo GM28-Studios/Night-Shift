@@ -161,6 +161,10 @@ Choose **Claim globally** to reserve the displayed plate. This explicit step pre
 
 Reservations persist until deleted by a database administrator. Clearing browser data loses the local claim ID. This lightweight registry stores a readable random browser ID and supports one record per plate, without verified identities or protection against automated claims. Use authenticated server rules and rate limits for a public service. Keep admin credentials out of the browser.
 
+## Tester profile
+
+In the garage, open Settings and enter **QA123** in Tester Code, or launch with **?test=QA123**. The tester profile starts with 50,000 extra coins and every route. It saves purchases and progress separately and displays a cyan [TESTER] badge. Choose **Return to normal profile** in Settings to switch back. The code is a public gameplay preset and grants no Owner privileges.
+
 ## Radio
 
 Choose **♫ Radio** in the Garage or on the highway. Load a full Spotify track, album or playlist link, a public SoundCloud track or set URL, or a YouTube video or playlist. The presets open [Lo-fi Beats](https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn) and [Synthwave Night Drive](https://open.spotify.com/playlist/0iAeUtwINlqfjwAyQ4ykur). The minus button collapses the dock without unloading the player. **Stop** removes it. Drag the Radio title bar to reposition the player. The browser remembers the position. Click outside, choose Resume Driving or press Escape to return to driving. Embedded sites can consume keystrokes while focused, so the game also reclaims focus after a player click during a run.

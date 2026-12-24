@@ -14,6 +14,7 @@ export class ComboSystem {
     this.show = show;
     this.feed = feed;
     this.total = 0;
+    this.nearMissCount = 0;
     this.clock = 0;
     this.lanes = lanes;
     this.readyAt = new Map();
@@ -137,6 +138,7 @@ export class ComboSystem {
     )
       this.award("HIGH BEAM BULLY", 900, 2);
     if (gap > (this.persona === 0 ? 0.55 : 0.45)) return;
+    this.nearMissCount++;
     this.lastClose = this.clock;
     if (this.clock <= this.splitUntil) this.award("LANE SPLITTER", 750, 2);
     const pair =
