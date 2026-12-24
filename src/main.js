@@ -855,6 +855,7 @@ $("endRun").onclick = () => {
     hud.show("Left party", true);
   }
 };
+$("radio").addEventListener("focusin", () => { keys = {}; });
 window.onkeydown = (e) => {
   if (clip.active || $("pause").open) {
     if (e.code === "Escape" || e.code === "KeyV") {
@@ -863,6 +864,7 @@ window.onkeydown = (e) => {
     }
     return;
   }
+  if ($("radio").contains(e.target)) return;
   if (
     mode === "run" &&
     e.code === "Tab" &&
@@ -873,7 +875,6 @@ window.onkeydown = (e) => {
     return;
   }
 
-  if (e.target === $("mediaURL")) return;
   if (e.repeat) return;
   if (e.target === $("text")) {
     if (e.code === "Escape") {

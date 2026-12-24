@@ -829,6 +829,47 @@ body:has(#run:not([hidden])) #radioToggle {
   flex: 1;
   font-size: 12px;
 }
+#liveRadio {
+  border-bottom: 1px solid #7289ad4d;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+#liveRadio summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.radioDial div {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.radioDial strong {
+  display: block;
+  font: inherit;
+  font-weight: 700;
+}
+#radioHomepage {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--mint);
+}
+#radioStatus {
+  font-size: 12px;
+}
+#radioMatches {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+  max-height: 140px;
+  overflow: auto;
+}
+#radioMatches button {
+  width: 100%;
+  margin: 3px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 #radio iframe {
   border: 0;
   width: 100%;

@@ -116,6 +116,24 @@
         ><button id="stopRadio">Stop</button
         ><button id="minimize" aria-label="Minimize radio">−</button>
       </div>
+      <details id="liveRadio">
+        <summary>Live radio stations</summary>
+        <div class="row radioDial">
+          <button id="radioPrev" type="button" aria-label="Previous station">‹</button>
+          <div aria-live="polite">
+            <strong id="radioName"></strong>
+            <small id="radioGenre"></small>
+          </div>
+          <button id="radioNext" type="button" aria-label="Next station">›</button>
+        </div>
+        <a id="radioHomepage" target="_blank" rel="noopener noreferrer">Open station website ↗</a>
+        <form id="radioSearch" class="row">
+          <input id="radioQuery" type="search" maxlength="80" aria-label="Station name" placeholder="Search live stations" />
+          <button>Search</button>
+        </form>
+        <div id="radioStatus" role="status"></div>
+        <ul id="radioMatches" aria-label="Station results"></ul>
+      </details>
       <form id="station" class="row">
         <input
           type="url"
