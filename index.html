@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#080c18" />
-    <link rel="icon" href="data:," />
-    <title>Slipstream • Night Shift</title>
+    <link rel="icon" href="./favicon.svg" />
+    <title>Slipstream | Night Shift Racing</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -20,6 +20,7 @@
         ><button id="career"></button
         ><button id="identity" hidden class="crown"></button
         ><button id="crewBadge" hidden></button
+        ><button class="offline">Download Offline HTML</button
         ><button id="gear" aria-label="Settings">⚙</button
         ><button id="party">◉　Party</button>
       </header>
@@ -39,7 +40,7 @@
       </aside>
       <div id="hint">↔　DRAG TO ORBIT　 /　 SCROLL TO ZOOM</div>
       <footer class="glass">
-        <button id="version">v3.3</button>
+        <button id="version">v3.5</button>
         <div id="cars"></div>
         <div class="setup">
           <label
@@ -111,13 +112,14 @@
       <div id="board" class="glass"></div>
       <button id="ability"></button>
       <div id="flow"></div>
-      <button id="nitrous">
+      <button id="ala" hidden></button
+      ><button id="nitrous">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle cx="50" cy="50" r="46" />
           <circle id="chargeArc" pathLength="100" cx="50" cy="50" r="46" /></svg
         ><span id="boostText"></span>
       </button>
-      <button id="tuneToggle">Tab · Controls</button>
+      <button id="tuneToggle">L · Controls</button>
       <section id="liveControls" class="glass" hidden>
         <div class="row">
           <h2>Live tuning</h2>
@@ -137,10 +139,36 @@
       </div>
       <div id="keys">
         WASD　Drive　 /　 Space　Slide　 /　 C　View　 /　 F　Flash　 /　
-        B　Bank　 /　 Esc　End
+        Tab　Rear　 /　 V　Replay　 /　 Esc　Menu
       </div>
       <div id="events"></div>
     </section>
+    <canvas id="rearMirror" width="384" height="96" hidden></canvas>
+    <dialog id="pause" class="glass">
+      <h2 id="pauseTitle">Paused</h2>
+      <button id="continueRun" class="primary">Resume</button
+      ><button class="offline">Download Offline HTML</button
+      ><button id="endRun">End run</button>
+    </dialog>
+    <dialog id="replay" class="glass">
+      <div class="row">
+        <strong>Instant replay</strong><output id="clipTime"></output
+        ><button id="clipExit">Return ×</button>
+      </div>
+      <input
+        type="range"
+        id="seek"
+        min="0"
+        step=".01"
+        aria-label="Replay position"
+      />
+      <div class="row">
+        <button id="playClip">Pause</button><button id="slow">0.5×</button
+        ><button id="angle">Camera</button
+        ><button id="record" class="primary">Export WebM</button
+        ><button id="photo">Screenshot</button>
+      </div>
+    </dialog>
     <div id="testing" hidden></div>
     <dialog id="graphics" class="glass">
       <div class="row">

@@ -60,12 +60,14 @@ export class Ghosts {
       const r = (g.pose = interpolate(g.pose, sample, now, dt));
       const { x, y, z, bank, yaw } = world.pose(player.d, r);
       root.visible =
-        now - sample.time < 1600 && z < 7 && z > -Math.min(world.range, 230);
+        now - sample.time < 1600 && z < 115 && z > -Math.min(world.range, 230);
       label.hidden = true;
       if (!root.visible) continue;
       root.position.set(x, y, z);
       root.rotation.set(r.pitch, yaw + r.yaw, bank + r.roll, "YXZ");
       const u = root.userData;
+      if (u.activeWing) u.activeWing.rotation.x = -r.wingAngle;
+      for (const disc of u.butterflies) disc.rotation.x = now * 0.009;
       u.red.emissiveIntensity = sample.brake ? 9 : 3.6;
       u.white.emissiveIntensity = sample.beam ? 12 : 4;
       for (const wheel of u.wheels) wheel.rotateX((-sample.speed * dt) / 0.338);
@@ -81,8 +83,7 @@ export class Ghosts {
       u.driver.visible = z > -35;
 
       const v = this.point.set(x, y + 1.85, z).project(camera);
-      if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1 || z > 2)
-        continue;
+      if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1) continue;
       label.hidden = false;
       const text =
         (d.crew ? "[" + d.crew.tag + "] " : "") +

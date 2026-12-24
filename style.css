@@ -533,7 +533,7 @@ progress {
 #cars {
   overflow-x: auto;
   gap: 6px;
-  padding-right: 46px;
+  margin-right: 46px;
 }
 #cars button {
   min-width: 107px;
@@ -950,4 +950,129 @@ body:has(#run:not([hidden])) #radioToggle {
   white-space: nowrap;
 }
 
-#labOpen.on { border-color: var(--mint); background: #143132; }
+#labOpen.on {
+  border-color: var(--mint);
+  background: #143132;
+}
+
+#rearMirror {
+  position: fixed;
+  top: 11%;
+  left: 50%;
+  transform: translateX(-50%) scaleX(-1);
+  width: min(30vw, 384px);
+  border: 3px solid #152334;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px #51dbea77;
+  pointer-events: none;
+}
+#replay {
+  margin: auto auto 4vh;
+  width: min(94vw, 690px);
+  padding: 14px 20px;
+}
+#replay::backdrop {
+  background: linear-gradient(transparent 55%, #03091688);
+  backdrop-filter: none;
+}
+#replay .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#replay button {
+  width: auto;
+  margin: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+#replay button.on {
+  color: var(--mint);
+  border-color: currentColor;
+}
+#replay #clipExit {
+  flex: 0 0 auto;
+}
+#seek {
+  width: 100%;
+  accent-color: var(--mint);
+}
+#pause button {
+  width: 100%;
+}
+body:has(#replay[open]) :is(#run, #feed, #ghosts, #radio, #radioToggle) {
+  visibility: hidden;
+}
+.parked {
+  background: #091425de;
+  font-size: clamp(10px, 1vw, 14px);
+  max-width: 17vw;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lite :is(.offline, #party, #chatToggle, #crewBadge) {
+  display: none !important;
+}
+.lite header {
+  padding-right: var(--gap);
+}
+.offline {
+  font-size: 11px;
+  color: #9dfff0;
+}
+@media (max-width: 1180px) {
+  header small {
+    display: none;
+  }
+  .offline {
+    max-width: 116px;
+    white-space: normal;
+  }
+}
+@media (max-width: 700px) {
+  header .offline {
+    font-size: 9px;
+    max-width: 70px;
+  }
+}
+
+.inParty #lobby {
+  margin: auto var(--gap) auto auto;
+  max-height: 78vh;
+  width: min(36vw, 420px);
+  padding: 18px;
+}
+.inParty #lobby::backdrop {
+  backdrop-filter: none;
+  background: linear-gradient(90deg, transparent 55%, #03061744);
+}
+@media (max-width: 780px) {
+  .inParty #lobby {
+    width: 88vw;
+  }
+}
+
+#ala {
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #091426db;
+  border: 1px solid #7594ad;
+  color: #d1e0eb;
+  letter-spacing: 1.4px;
+  font: bold 12px monospace;
+  backdrop-filter: blur(8px);
+}
+#ala[data-mode="drag"] {
+  color: #83ffbd;
+  border-color: currentColor;
+  box-shadow: 0 0 18px #53ffae55;
+}
+#ala[data-mode="load"] {
+  color: #ffc678;
+  border-color: currentColor;
+}
+#cars button:last-child {
+  min-width: 140px;
+}

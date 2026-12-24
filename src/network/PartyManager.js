@@ -6,7 +6,7 @@ import { Peer } from "peerjs";
 import { verify, proofFor } from "./Owner.js";
 import { PlateRegistry, plateText } from "./PlateRegistry.js";
 import { motion, appearance } from "./Motion.js";
-const prefix = "slipstream-ns-v32-";
+const prefix = "slipstream-ns-v35-";
 const payload = (code, id, d) =>
   JSON.stringify([code, id, d.name, d.requested]);
 let lastProof = new Map();
@@ -72,9 +72,12 @@ export class PartyManager {
     this.people.clear();
     this.registry = new PlateRegistry();
     this.positions = new Map();
+    this.garageSignature = "";
+    this.refreshAt = 0;
     clearTimeout(this.timeout);
   }
   connect(code) {
+    if (import.meta.env.MODE === "lite") return;
     this.leave();
     this.owner = !code;
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -123,6 +126,7 @@ export class PartyManager {
           setTimeout(() => c.close(), 400);
           return;
         }
+        this.garageSignature = "";
         this.connections.set(id, c);
         if (this.owner) c.send({ type: "hello", value: this.code });
       });
@@ -271,13 +275,26 @@ export class PartyManager {
       d.priority = d.active ? (d.proof ? 2 : 1) : 0;
       this.people.set(this.id, d);
       this.registry.resolve(this.people);
-      this.send(
-        "board",
-        [...this.people].map(
-          ([id, { priority, proof, active, show, ...row }]) => [id, row],
-        ),
-      );
-    } else this.send("stats", d);
+      if (this.needsUpdate([...this.people]))
+        this.send(
+          "board",
+          [...this.people].map(
+            ([id, { priority, proof, active, show, ...row }]) => [id, row],
+          ),
+        );
+    } else if (this.needsUpdate(d)) this.send("stats", d);
+  }
+  needsUpdate(data) {
+    if (this.started) {
+      this.garageSignature = "";
+      return true;
+    }
+    const signature = JSON.stringify(data);
+    if (signature === this.garageSignature && this.now < this.refreshAt)
+      return false;
+    this.garageSignature = signature;
+    this.refreshAt = this.now + 30000;
+    return true;
   }
   chat(text, id = this.id) {
     const line = clean(text, 120).trim();

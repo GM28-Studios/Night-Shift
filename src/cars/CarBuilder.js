@@ -1,7 +1,8 @@
+import { vinyl } from "./Vinyl.js";
+import { evoDetails } from "./Evo.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-
 export const visors = [
   ["Iridescent Oil-Slick", 0x75aaff],
   ["Midnight Blackout", 0x101424],
@@ -16,7 +17,6 @@ export const visors = [
   ["Electric Violet", 0xa938ff],
   ["Cyber Yellow", 0xf2ff00],
 ];
-
 export const mat = (color, metalness = 0.25, roughness = 0.38, extra = {}) =>
   new T.MeshStandardMaterial({
     color,
@@ -25,10 +25,8 @@ export const mat = (color, metalness = 0.25, roughness = 0.38, extra = {}) =>
     side: T.DoubleSide,
     ...extra,
   });
-
 export const led = (color, intensity = 4) =>
   mat(color, 0, 0.4, { emissive: color, emissiveIntensity: intensity });
-
 export function mesh(parent, g, m, x = 0, y = 0, z = 0) {
   g.computeVertexNormals();
   const o = new T.Mesh(g, m);
@@ -36,7 +34,6 @@ export function mesh(parent, g, m, x = 0, y = 0, z = 0) {
   parent.add(o);
   return o;
 }
-
 export const box = (p, m, w, h, d, x, y, z, r = 0) =>
   mesh(
     p,
@@ -46,7 +43,6 @@ export const box = (p, m, w, h, d, x, y, z, r = 0) =>
     y,
     z,
   );
-
 export function dispose(p) {
   const resources = new Set();
   p.traverse((o) => {
@@ -61,7 +57,6 @@ export function dispose(p) {
   p.removeFromParent();
   p.clear();
 }
-
 // Batch rigid parts locally so shared lights and wheel transforms remain independent.
 export function batch(p) {
   const groups = new Map();
@@ -83,7 +78,6 @@ export function batch(p) {
     gs.forEach((g) => g.dispose());
   });
 }
-
 export function label(text, bg, fg, w = 512, h = 128) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -106,20 +100,20 @@ export function label(text, bg, fg, w = 512, h = 128) {
     emissiveIntensity: 0.42,
   });
 }
-
 function shell(p, m, rows) {
   const v = [],
     ix = [];
   rows.forEach(([z, w, b, t, k], j) => {
     const a = j * 8;
+    const bevel = Math.min(0.09, (t - b) * 0.32);
     for (const [x, y] of [
       [-0.94, b],
-      [-1, b + 0.09],
-      [-0.99, t - 0.09],
+      [-1, b + bevel],
+      [-0.99, t - bevel],
       [-k, t],
       [k, t],
-      [0.99, t - 0.09],
-      [1, b + 0.09],
+      [0.99, t - bevel],
+      [1, b + bevel],
       [0.94, b],
     ])
       v.push(x * w, y, z);
@@ -142,8 +136,9 @@ function shell(p, m, rows) {
   g.setIndex(ix);
   mesh(p, g, m);
 }
-
 export function build(s, t) {
+  const butterflies = [];
+  const exposed = t.blower && t.swap === 4;
   const custom = t.i === 8;
   if (custom) t = { ...t, wing: t.rear === 0 ? 1 : 0 };
   const root = new T.Group(),
@@ -177,7 +172,6 @@ export function build(s, t) {
     silver = mat(0xa3b4c6, 0.84, 0.24),
     red = led(0xff0321),
     white = led(t.beam || 0xbceaff),
-    alaGlow = led(0x39ff14, 2.5),
     cal = mat(t.caliper);
   const glass = mat(0x16263a, 0.4, 0.13, {
     transparent: true,
@@ -204,9 +198,12 @@ export function build(s, t) {
     belt = lam ? 0.73 : mus ? 0.94 : 0.86;
   shell(body, paint, [
     [-l, w * 0.86, 0.19, nose, 0.85],
+    ...(evo ? [[-l + 0.11, w * 0.944, 0.175, 0.564, 0.78]] : []),
     [-l + 0.24, w * 0.99, 0.15, nose + 0.065, 0.78],
     [-ax, w, 0.15, belt, 0.78],
+    ...(evo ? [[-1.09, w * 0.985, 0.15, 0.756, 0.81]] : []),
     [-0.8, w * 0.97, 0.16, belt + 0.018, 0.82],
+    ...(evo ? [[0.18, w * 0.944, 0.155, 0.721, 0.84]] : []),
     [0.5, w * 0.975, 0.16, belt + 0.02, 0.82],
     [ax, w, 0.15, belt + 0.065, 0.84],
     [l - 0.19, w, 0.16, belt + 0.04, 0.92],
@@ -214,7 +211,7 @@ export function build(s, t) {
   ]);
   const base = -l * (lam ? 0.54 : 0.41),
     top = lam ? -0.36 : -0.29,
-    end = wagon ? 1.72 : supra ? 0.44 : rs ? 0.38 : 0.68,
+    end = evo ? 0.56 : wagon ? 1.72 : supra ? 0.44 : rs ? 0.38 : 0.68,
     back = l * (wagon ? 0.92 : mus ? 0.64 : 0.74);
   // Glazing follows the roof pillars all the way to the belt line.
   function pane(points) {
@@ -238,33 +235,93 @@ export function build(s, t) {
     [w * 0.724, h - 0.03, top],
     [-w * 0.724, h - 0.03, top],
   ]);
-  pane([
-    [-w * 0.89, belt + 0.045, back],
-    [w * 0.89, belt + 0.045, back],
-    [w * 0.72, h - 0.04, end],
-    [-w * 0.72, h - 0.04, end],
-  ]);
-  B(
-    paint,
-    w * 1.48,
-    0.068,
-    end - top + 0.14,
-    0,
-    h - 0.025,
-    (top + end) / 2,
-    0.033,
-  );
-  const hoodMat = t.hood || evo ? carbon : paint;
-  B(
-    hoodMat,
-    w * 1.38,
-    0.048,
-    ax - 0.76,
-    0,
-    belt + 0.014,
-    -(ax + 0.76) / 2,
-    0.022,
-  ).rotation.x = -0.025;
+  if (!evo)
+    pane([
+      [-w * 0.89, belt + 0.045, back],
+      [w * 0.89, belt + 0.045, back],
+      [w * 0.72, h - 0.04, end],
+      [-w * 0.72, h - 0.04, end],
+    ]);
+  if (evo) {
+    shell(
+      body,
+      paint,
+      Array.from({ length: 10 }, (_, j) => {
+        const f = j / 9;
+        return [
+          top - 0.045 + (end - top + 0.09) * f,
+          w * (0.72 + 0.023 * Math.sin(f * Math.PI) - 0.03 * f),
+          h - 0.055,
+          h - 0.011 + 0.011 * Math.sin(f * Math.PI),
+          0.86,
+        ];
+      }),
+    );
+  } else
+    B(
+      paint,
+      w * 1.48,
+      0.068,
+      end - top + 0.14,
+      0,
+      h - 0.025,
+      (top + end) / 2,
+      0.033,
+    );
+  const hoodMat = t.hood ? carbon : paint;
+  if (exposed) {
+    const chrome = mat(0xccdeee, 0.94, 0.14);
+    const y = belt + 0.22,
+      z = -(ax + 0.76) / 2;
+    for (const q of [-1, 1]) {
+      const span = w * 0.69 - 0.32;
+      B(
+        hoodMat,
+        span,
+        0.048,
+        ax - 0.76,
+        q * (0.32 + span / 2),
+        belt + 0.014,
+        z,
+        0.018,
+      );
+      for (let j = 0; j < 4; j++)
+        bar(
+          body,
+          chrome,
+          [q * 0.18, y - 0.04, z - 0.2 + j * 0.13],
+          [q * 0.37, belt + 0.03, z - 0.14 + j * 0.13],
+          0.033,
+        );
+    }
+    B(dark, 0.64, 0.05, ax - 0.76, 0, belt + 0.016, z);
+    B(chrome, 0.46, 0.25, 0.48, 0, y - 0.08, z, 0.043);
+    B(chrome, 0.66, 0.22, 0.5, 0, y + 0.11, z, 0.069);
+    for (const x of [-0.202, 0, 0.202]) {
+      ring(body, chrome, 0.086, 0.014, x, y + 0.11, z - 0.253);
+      B(dark, 0.17, 0.17, 0.018, x, y + 0.11, z - 0.254, 0.08);
+      butterflies.push(
+        mesh(
+          root,
+          new T.CircleGeometry(0.077, 24),
+          mat(0xe73b31, 0.64, 0.21),
+          x,
+          y + 0.11 + body.position.y,
+          z - 0.269,
+        ),
+      );
+    }
+  } else
+    B(
+      hoodMat,
+      w * 1.38,
+      0.048,
+      ax - 0.76,
+      0,
+      belt + 0.014,
+      -(ax + 0.76) / 2,
+      0.022,
+    ).rotation.x = -0.025;
   for (const q of [-1, 1]) {
     const inner = q * w * 0.68,
       outer = q * w * 0.79;
@@ -303,13 +360,37 @@ export function build(s, t) {
   B(dark, w * 1.8, 0.22, 0.08, 0, 0.367, -l);
   B(dark, w * 1.79, 0.245, 0.09, 0, belt - 0.168, l);
   B(carbon, 1.65, 0.18, 0.18, 0, 0.285, l - 0.01, 0.05);
-  for (let a = -3; a <= 3; a++)
-    B(dark, 0.026, 0.14, 0.29, a * 0.19, 0.205, l - 0.04);
-  if (t.split || evo)
-    B(carbon, w * 2.05, 0.052, 0.44, 0, 0.148, -l + 0.09, 0.025);
-  const titanium = custom && t.rear === 2 ? mat(0x758dea, 0.92, 0.16) : null;
+  if (!evo)
+    for (let a = -3; a <= 3; a++)
+      B(dark, 0.026, 0.14, 0.29, a * 0.19, 0.205, l - 0.04);
+  if (t.split) B(carbon, w * 2.05, 0.052, 0.44, 0, 0.148, -l + 0.09, 0.025);
+  const titanium =
+    t.exhaust === 1 || (!t.exhaust && custom && t.rear === 2)
+      ? mat(0x758dea, 0.92, 0.16)
+      : null;
   const wheels = [],
     pipes = [];
+  const activeWing = evo
+    ? evoDetails({
+        body,
+        t,
+        l,
+        w,
+        paint,
+        carbon,
+        dark,
+        white,
+        red,
+        silver,
+        mat,
+        mesh,
+        box,
+        bar,
+        ring,
+        batch,
+        pipes,
+      })
+    : null;
   for (const q of [-1, 1]) {
     const x = q * w;
     bar(
@@ -344,354 +425,346 @@ export function build(s, t) {
       [x * 0.964, 0.246, 0.51],
       0.006,
     );
-    if (lam || rs)
-      B(dark, 0.042, 0.22, 0.39, x * 0.976, 0.46, 0.799, 0.019).rotation.x =
-        -0.32;
-    B(dark, 0.17, 0.044, 0.075, x, belt + 0.086, -0.57);
-    B(paint, 0.22, 0.106, 0.165, x * 1.112, belt + 0.125, -0.57, 0.048);
-    B(silver, 0.16, 0.071, 0.012, x * 1.12, belt + 0.122, -0.487);
-    B(dark, 0.44, 0.175, 0.09, x * 0.68, nose - 0.122, -l + 0.005, 0.04);
-    if (custom ? t.fascia === 0 : bmw) {
-      B(dark, 0.32, 0.53, 0.103, q * 0.174, 0.437, -l - 0.015, 0.05);
-      for (let j = 0; j < 5; j++)
-        B(carbon, 0.25, 0.014, 0.02, q * 0.174, 0.257 + j * 0.084, -l - 0.071);
-    } else B(dark, r35 ? 1.03 : 0.82, 0.26, 0.08, 0, 0.44, -l - 0.016);
-    if (custom) {
-      const front = -l - 0.077;
-      if (t.fascia === 1) {
-        for (let j = 0; j < 9; j++)
+    if (!evo) {
+      if (lam || rs)
+        B(dark, 0.042, 0.22, 0.39, x * 0.976, 0.46, 0.799, 0.019).rotation.x =
+          -0.32;
+      B(dark, 0.17, 0.044, 0.075, x, belt + 0.086, -0.57);
+      B(paint, 0.22, 0.106, 0.165, x * 1.112, belt + 0.125, -0.57, 0.048);
+      B(silver, 0.16, 0.071, 0.012, x * 1.12, belt + 0.122, -0.487);
+      B(dark, 0.44, 0.175, 0.09, x * 0.68, nose - 0.122, -l + 0.005, 0.04);
+      if (custom ? t.fascia === 0 : bmw) {
+        B(dark, 0.32, 0.53, 0.103, q * 0.174, 0.437, -l - 0.015, 0.05);
+        for (let j = 0; j < 5; j++)
           B(
             carbon,
-            0.017,
-            0.232,
-            0.033,
-            q * (0.025 + j * 0.044),
-            0.44,
+            0.25,
+            0.014,
+            0.02,
+            q * 0.174,
+            0.257 + j * 0.084,
+            -l - 0.071,
+          );
+      } else B(dark, r35 ? 1.03 : 0.82, 0.26, 0.08, 0, 0.44, -l - 0.016);
+      if (custom) {
+        const front = -l - 0.077;
+        if (t.fascia === 1) {
+          for (let j = 0; j < 9; j++)
+            B(
+              carbon,
+              0.017,
+              0.232,
+              0.033,
+              q * (0.025 + j * 0.044),
+              0.44,
+              front,
+            ).rotation.z = q * 0.23;
+          ring(body, silver, 0.09, 0.012, q * 0.25, 0.44, front - 0.015);
+        }
+        if (t.fascia === 2)
+          B(carbon, 0.091, 0.385, 0.099, q * 0.46, 0.395, front).rotation.z =
+            q * 0.38;
+        if (t.fascia === 3) {
+          for (const f of [0.56, 0.79])
+            ring(body, white, 0.086, 0.014, x * f, nose - 0.105, front);
+        } else {
+          B(
+            white,
+            0.37,
+            0.028,
+            0.032,
+            x * 0.68,
+            nose - 0.116,
             front,
-          ).rotation.z = q * 0.23;
-        ring(body, silver, 0.09, 0.012, q * 0.25, 0.44, front - 0.015);
-      }
-      if (t.fascia === 2)
-        B(carbon, 0.091, 0.385, 0.099, q * 0.46, 0.395, front).rotation.z =
-          q * 0.38;
-      if (t.fascia === 3) {
-        for (const f of [0.56, 0.79])
-          ring(body, white, 0.086, 0.014, x * f, nose - 0.105, front);
-      } else {
-        B(white, 0.37, 0.028, 0.032, x * 0.68, nose - 0.116, front).rotation.z =
-          q * (0.1 + t.fascia * 0.12);
-        B(white, 0.024, 0.087, 0.032, x * 0.83, nose - 0.14, front);
-      }
-      if (t.roof === 0) {
-        B(
-          carbon,
-          0.35,
-          0.104,
-          0.43,
-          q * 0.174,
-          belt + 0.065,
-          -1.06,
-          0.04,
-        ).rotation.x = 0.1;
-        B(dark, 0.28, 0.055, 0.026, q * 0.16, belt + 0.074, -1.276);
-      } else if (t.roof === 1) {
-        B(carbon, 0.264, 0.043, 0.45, q * 0.316, belt + 0.045, -1.05, 0.02);
-        ring(
-          body,
-          silver,
-          0.087,
-          0.018,
-          q * 0.316,
-          belt + 0.08,
-          -1.07,
-        ).rotation.x = Math.PI / 2;
-      } else if (t.roof === 2)
+          ).rotation.z = q * (0.1 + t.fascia * 0.12);
+          B(white, 0.024, 0.087, 0.032, x * 0.83, nose - 0.14, front);
+        }
+        if (!exposed && t.roof === 0) {
+          B(
+            carbon,
+            0.35,
+            0.104,
+            0.43,
+            q * 0.174,
+            belt + 0.065,
+            -1.06,
+            0.04,
+          ).rotation.x = 0.1;
+          B(dark, 0.28, 0.055, 0.026, q * 0.16, belt + 0.074, -1.276);
+        } else if (!exposed && t.roof === 1) {
+          B(carbon, 0.264, 0.043, 0.45, q * 0.316, belt + 0.045, -1.05, 0.02);
+          ring(
+            body,
+            silver,
+            0.087,
+            0.018,
+            q * 0.316,
+            belt + 0.08,
+            -1.07,
+          ).rotation.x = Math.PI / 2;
+        } else if (t.roof === 2)
+          mesh(
+            body,
+            new T.SphereGeometry(1, 20, 12),
+            paint,
+            q * 0.315,
+            h - 0.035,
+            0.13,
+          ).scale.set(0.34, 0.108, 0.47);
+        if (t.rear === 1)
+          B(
+            carbon,
+            0.87,
+            0.11,
+            0.19,
+            q * 0.425,
+            belt + 0.094,
+            l - 0.077,
+            0.035,
+          ).rotation.x = -0.35;
+      } else if (wagon) {
+        B(silver, 0.045, 0.055, 1.95, x * 0.65, h + 0.045, 0.76, 0.02);
+        B(paint, 0.16, 0.26, 0.17, x * 0.83, belt + 0.145, 1.29, 0.055);
+        B(red, 0.71, 0.025, 0.036, x * 0.42, belt - 0.15, l + 0.065);
+        for (let j = 0; j < 6; j++)
+          B(
+            white,
+            0.045,
+            0.079,
+            0.03,
+            x * (0.51 + j * 0.062),
+            nose - 0.116,
+            -l - 0.058,
+          ).rotation.z = q * 0.32;
+      } else if (supra) {
         mesh(
           body,
-          new T.SphereGeometry(1, 20, 12),
+          new T.SphereGeometry(1, 24, 14),
           paint,
-          q * 0.315,
-          h - 0.035,
-          0.13,
-        ).scale.set(0.34, 0.108, 0.47);
-      if (t.rear === 1)
+          x * 0.345,
+          h - 0.043,
+          0.08,
+        ).scale.set(0.354, 0.094, 0.45);
         B(
-          carbon,
-          0.87,
-          0.11,
-          0.19,
-          q * 0.425,
-          belt + 0.094,
-          l - 0.077,
-          0.035,
-        ).rotation.x = -0.35;
-    } else if (wagon) {
-      B(silver, 0.045, 0.055, 1.95, x * 0.65, h + 0.045, 0.76, 0.02);
-      B(paint, 0.16, 0.26, 0.17, x * 0.83, belt + 0.145, 1.29, 0.055);
-      B(red, 0.71, 0.025, 0.036, x * 0.42, belt - 0.15, l + 0.065);
-      for (let j = 0; j < 6; j++)
-        B(
-          white,
-          0.045,
-          0.079,
-          0.03,
-          x * (0.51 + j * 0.062),
-          nose - 0.116,
-          -l - 0.058,
-        ).rotation.z = q * 0.32;
-    } else if (supra) {
-      mesh(
-        body,
-        new T.SphereGeometry(1, 24, 14),
-        paint,
-        x * 0.345,
-        h - 0.043,
-        0.08,
-      ).scale.set(0.354, 0.094, 0.45);
-      B(
-        paint,
-        1.01,
-        0.095,
-        0.17,
-        x * 0.45,
-        belt + 0.085,
-        l - 0.1,
-        0.044,
-      ).rotation.x = -0.31;
-      for (let j = 0; j < 3; j++)
+          paint,
+          1.01,
+          0.095,
+          0.17,
+          x * 0.45,
+          belt + 0.085,
+          l - 0.1,
+          0.044,
+        ).rotation.x = -0.31;
+        for (let j = 0; j < 3; j++)
+          ring(
+            body,
+            white,
+            0.043,
+            0.012,
+            x * (0.54 + j * 0.131),
+            nose - 0.12,
+            -l - 0.06,
+          );
         ring(
           body,
-          white,
-          0.043,
-          0.012,
-          x * (0.54 + j * 0.131),
-          nose - 0.12,
-          -l - 0.06,
-        );
-      ring(body, red, 0.07, 0.017, x * 0.62, belt - 0.146, l + 0.077).scale.x =
-        1.85;
-    } else if (z06) {
-      for (const dir of [-1, 1]) {
+          red,
+          0.07,
+          0.017,
+          x * 0.62,
+          belt - 0.146,
+          l + 0.077,
+        ).scale.x = 1.85;
+      } else if (z06) {
+        for (const dir of [-1, 1]) {
+          B(
+            carbon,
+            0.086,
+            0.086,
+            0.68,
+            x * 0.99,
+            0.48 + dir * 0.13,
+            0.75,
+            0.034,
+          ).rotation.x = dir * 0.44;
+          B(
+            white,
+            0.34,
+            0.03,
+            0.036,
+            x * 0.68,
+            nose - 0.096,
+            -l - 0.055,
+          ).rotation.z = dir * q * 0.29;
+          B(
+            red,
+            0.036,
+            0.15,
+            0.033,
+            x * (dir === 1 ? 0.49 : 0.8),
+            belt - 0.15,
+            l + 0.085,
+          ).rotation.z = q * 0.5;
+        }
+      } else if (rs || mus) {
+        for (let j = 0; j < (mus ? 2 : 1); j++) {
+          const cx = x * (0.79 - j * 0.24);
+          ring(
+            body,
+            white,
+            rs ? 0.132 : 0.085,
+            0.016,
+            cx,
+            nose - 0.062,
+            -l - 0.05,
+          ).scale.y = rs ? 1.23 : 1;
+        }
+      } else {
         B(
-          carbon,
-          0.086,
-          0.086,
-          0.68,
-          x * 0.99,
-          0.48 + dir * 0.13,
-          0.75,
-          0.034,
-        ).rotation.x = dir * 0.44;
-        B(
           white,
-          0.34,
+          0.372,
+          0.029,
           0.03,
-          0.036,
           x * 0.68,
-          nose - 0.096,
-          -l - 0.055,
-        ).rotation.z = dir * q * 0.29;
-        B(
-          red,
-          0.036,
-          0.15,
-          0.033,
-          x * (dir === 1 ? 0.49 : 0.8),
-          belt - 0.15,
-          l + 0.085,
-        ).rotation.z = q * 0.5;
+          nose - 0.11,
+          -l - 0.054,
+        ).rotation.z = q * 0.14;
+        for (let j = 0; j < 2; j++)
+          B(
+            white,
+            0.025,
+            0.098,
+            0.026,
+            x * (0.59 + j * 0.16),
+            nose - 0.112,
+            -l - 0.056,
+          ).rotation.z = q * (lam ? 0.85 : 0.34);
       }
-    } else if (evo) {
-      // Aggressive lower front bumper fangs & illuminated ALA intake trim
-      B(carbon, 0.06, 0.14, 0.24, x * 0.52, 0.27, -l - 0.03, 0.015).rotation.z =
-        q * -0.25;
-      B(carbon, 0.06, 0.14, 0.24, x * 0.85, 0.27, -l - 0.03, 0.015).rotation.z =
-        q * 0.25;
-      B(alaGlow, 0.24, 0.014, 0.02, x * 0.68, 0.21, -l - 0.045);
-
-      // Signature Huracán EVO "Y" LED DRL Headlights
-      B(
-        white,
-        0.36,
-        0.024,
-        0.03,
-        x * 0.68,
-        nose - 0.11,
-        -l - 0.055,
-      ).rotation.z = q * 0.15;
-      B(
-        white,
-        0.14,
-        0.022,
-        0.03,
-        x * 0.56,
-        nose - 0.085,
-        -l - 0.056,
-      ).rotation.z = q * -0.45;
-      B(
-        white,
-        0.14,
-        0.022,
-        0.03,
-        x * 0.56,
-        nose - 0.135,
-        -l - 0.056,
-      ).rotation.z = q * 0.55;
-
-      // Forged Carbon side rocker blades + glowing ALA channel strip
-      B(carbon, 0.05, 0.16, 0.42, x * 0.985, 0.34, 0.55, 0.015).rotation.x =
-        -0.22;
-      B(alaGlow, 0.015, 0.014, 0.36, x * 1.005, 0.34, 0.55).rotation.x = -0.22;
-
-      // EVO integrated rear ducktail lip & ALA roof intake snorkel
-      B(
-        paint,
-        0.92,
-        0.075,
-        0.16,
-        x * 0.44,
-        belt + 0.078,
-        l - 0.09,
-        0.035,
-      ).rotation.x = -0.28;
-      bar(
-        body,
-        carbon,
-        [q * 0.56, belt, l - 0.45],
-        [q * 0.56, belt + 0.36, l - 0.33],
-        0.036,
-      );
-      bar(
-        body,
-        carbon,
-        [q * 0.56, belt + 0.36, l - 0.33],
-        [q * 0.56, belt + 0.345, l - 0.114],
-        0.032,
-      );
-    } else if (rs || mus) {
-      for (let j = 0; j < (mus ? 2 : 1); j++) {
-        const cx = x * (0.79 - j * 0.24);
-        ring(
-          body,
-          white,
-          rs ? 0.132 : 0.085,
-          0.016,
-          cx,
-          nose - 0.062,
-          -l - 0.05,
-        ).scale.y = rs ? 1.23 : 1;
-      }
-    } else {
-      B(
-        white,
-        0.372,
-        0.029,
-        0.03,
-        x * 0.68,
-        nose - 0.11,
-        -l - 0.054,
-      ).rotation.z = q * 0.14;
-      for (let j = 0; j < 2; j++)
-        B(
-          white,
-          0.025,
-          0.098,
-          0.026,
-          x * (0.59 + j * 0.16),
-          nose - 0.112,
-          -l - 0.056,
-        ).rotation.z = q * (lam ? 0.85 : 0.34);
-    }
-    if (t.split)
-      for (let j = 0; j < 2; j++)
-        B(
-          carbon,
-          0.21,
-          0.026,
-          0.26,
-          x * 0.935,
-          0.27 + j * 0.083,
-          -l + 0.135,
-        ).rotation.x = -0.2;
-    if (!custom && (rs || mus))
-      for (let j = 0; j < (rs ? 6 : 1); j++)
-        B(
-          dark,
-          rs ? 0.19 : 0.32,
-          0.047,
-          rs ? 0.033 : 0.35,
-          x * (rs ? 0.755 : 0.31),
-          belt + 0.028,
-          -ax + 0.08 + j * 0.061,
-          0.014,
-        );
-    if (r35)
-      for (let j = 0; j < 2; j++)
-        ring(
-          body,
-          red,
-          0.094 - j * 0.02,
-          0.023,
-          x * (0.745 - j * 0.265),
-          belt - 0.159,
-          l + 0.063,
-        );
-    else {
-      B(
-        red,
-        rs || mus ? 0.84 : 0.57,
-        0.038,
-        0.035,
-        x * (rs || mus ? 0.44 : 0.6),
-        belt - 0.109,
-        l + 0.064,
-      ).rotation.z = q * (rs || mus ? 0 : 0.084);
-      if (!rs)
+      if (t.split)
+        for (let j = 0; j < 2; j++)
+          B(
+            carbon,
+            0.21,
+            0.026,
+            0.26,
+            x * 0.935,
+            0.27 + j * 0.083,
+            -l + 0.135,
+          ).rotation.x = -0.2;
+      if (!custom && (rs || mus))
+        for (let j = 0; j < (rs ? 6 : 1); j++)
+          B(
+            dark,
+            rs ? 0.19 : 0.32,
+            0.047,
+            rs ? 0.033 : 0.35,
+            x * (rs ? 0.755 : 0.31),
+            belt + 0.028,
+            -ax + 0.08 + j * 0.061,
+            0.014,
+          );
+      if (r35)
+        for (let j = 0; j < 2; j++)
+          ring(
+            body,
+            red,
+            0.094 - j * 0.02,
+            0.023,
+            x * (0.745 - j * 0.265),
+            belt - 0.159,
+            l + 0.063,
+          );
+      else {
         B(
           red,
-          0.31,
-          0.028,
+          rs || mus ? 0.84 : 0.57,
+          0.038,
           0.035,
-          x * 0.701,
-          belt - 0.184,
-          l + 0.066,
-        ).rotation.z = q * (lam ? -0.38 : 0.05);
+          x * (rs || mus ? 0.44 : 0.6),
+          belt - 0.109,
+          l + 0.064,
+        ).rotation.z = q * (rs || mus ? 0 : 0.084);
+        if (!rs)
+          B(
+            red,
+            0.31,
+            0.028,
+            0.035,
+            x * 0.701,
+            belt - 0.184,
+            l + 0.066,
+          ).rotation.z = q * (lam ? -0.38 : 0.05);
+      }
     }
-    for (
-      let j = 0;
-      j <
-      (custom ? (t.rear === 2 ? 2 : 1) : z06 ? 2 : wagon || lam || rs ? 1 : 2);
-      j++
-    ) {
-      const px =
-          q *
-          (custom
-            ? t.rear === 3
-              ? 0.112
-              : 0.55 + 0.17 * j
-            : z06
-              ? 0.088 + 0.173 * j
-              : wagon
-                ? 0.68
-                : evo
-                  ? 0.24
+    if (t.exhaust) {
+      const blast = t.exhaust === 4;
+      for (let j = 0; j < (t.exhaust === 1 ? 2 : 1); j++) {
+        const px = q * (t.exhaust === 3 ? 0.103 : 0.54 + j * 0.18),
+          py = 0.275;
+        const end = l + (blast ? 0.265 : 0.119);
+        const pipe = mesh(
+          body,
+          new T.CylinderGeometry(0.082, 0.082, end - l + 0.05, 24, 1, true),
+          titanium || silver,
+          px,
+          py,
+          (end + l - 0.05) / 2,
+        );
+        pipe.rotation.x = Math.PI / 2;
+        const lip = ring(body, titanium || silver, 0.08, 0.012, px, py, end);
+        const hole = mesh(
+          body,
+          new T.CircleGeometry(0.077, 24),
+          dark,
+          px,
+          py,
+          end - 0.014,
+        );
+        if (t.exhaust === 2)
+          for (const part of [pipe, lip, hole]) part.scale.x = 1.74;
+        pipes.push([px, py, end]);
+      }
+    } else if (!evo)
+      for (
+        let j = 0;
+        j <
+        (custom
+          ? t.rear === 2
+            ? 2
+            : 1
+          : z06
+            ? 2
+            : wagon || lam || rs
+              ? 1
+              : 2);
+        j++
+      ) {
+        const px =
+            q *
+            (custom
+              ? t.rear === 3
+                ? 0.112
+                : 0.55 + 0.17 * j
+              : z06
+                ? 0.088 + 0.173 * j
+                : wagon
+                  ? 0.68
                   : lam || rs
                     ? 0.125
                     : 0.56 + j * 0.17),
-        py = evo ? 0.48 : !custom && lam ? 0.55 : 0.27;
-      ring(
-        body,
-        custom && t.rear === 2 ? titanium : evo ? alaGlow : silver,
-        0.073,
-        0.012,
-        px,
-        py,
-        l + 0.105,
-      ).scale.x = wagon ? 1.8 : 1;
-      B(dark, 0.123, 0.112, 0.045, px, py, l + 0.066, 0.044);
-      pipes.push([px, py, l + 0.13]);
-    }
-    if (t.wing === 1 && !evo) {
+          py = !custom && lam ? 0.55 : 0.27;
+        ring(
+          body,
+          custom && t.rear === 2 ? titanium : silver,
+          0.073,
+          0.012,
+          px,
+          py,
+          l + 0.105,
+        ).scale.x = wagon ? 1.8 : 1;
+        B(dark, 0.123, 0.112, 0.045, px, py, l + 0.066, 0.044);
+        pipes.push([px, py, l + 0.13]);
+      }
+    if (!evo && t.wing === 1) {
       bar(
         body,
         carbon,
@@ -790,19 +863,7 @@ export function build(s, t) {
       ).rotation.y = Math.PI / 2;
     }
   }
-
-  // Exclusive ALA Active Aero Wing assembly for Huracán EVO (pivots dynamically during airbraking)
-  let activeWing = null;
-  if (evo) {
-    activeWing = new T.Group();
-    activeWing.position.set(0, belt + 0.32, l - 0.135);
-    body.add(activeWing);
-    box(activeWing, carbon, w * 2.04, 0.052, 0.31, 0, 0, 0, 0.022);
-    box(activeWing, alaGlow, w * 1.98, 0.012, 0.018, 0, 0.01, 0.152);
-    for (const q of [-1, 1]) {
-      box(activeWing, carbon, 0.028, 0.19, 0.38, q * w, -0.02, 0, 0.012);
-    }
-  } else {
+  if (!evo)
     B(
       t.wing === 1 ? carbon : paint,
       w * (t.wing === 1 ? 2 : 1.77),
@@ -813,8 +874,6 @@ export function build(s, t) {
       l - 0.115,
       0.023,
     );
-  }
-
   B(
     label(t.plate, "#eff4ff", "#0a1020"),
     0.507,
@@ -825,20 +884,22 @@ export function build(s, t) {
     l + 0.068,
   );
   const angle = Math.atan2(h - belt - 0.03, top - base);
-  const banner = mesh(
-    body,
-    new T.PlaneGeometry(1.36, 0.143),
-    label(t.banner, "#010205", "#ffffff", 1024, 100),
-    0,
-    h - 0.03 - 0.144 * Math.sin(angle) + 0.012,
-    top - 0.144 * Math.cos(angle) - 0.012,
-  );
-  banner.material.metalness = 0;
-  banner.material.roughness = 1;
-  banner.material.emissiveIntensity = 1;
-  banner.rotation.order = "YXZ";
-  banner.rotation.y = Math.PI;
-  banner.rotation.x = -Math.PI / 2 + angle;
+  if (!t.cleanGlass && t.banner) {
+    const banner = mesh(
+      body,
+      new T.PlaneGeometry(1.36, 0.143),
+      label(t.banner, "#010205", "#ffffff", 1024, 100),
+      0,
+      h - 0.03 - 0.144 * Math.sin(angle) + 0.012,
+      top - 0.144 * Math.cos(angle) - 0.012,
+    );
+    banner.material.metalness = 0;
+    banner.material.roughness = 1;
+    banner.material.emissiveIntensity = 1;
+    banner.rotation.order = "YXZ";
+    banner.rotation.y = Math.PI;
+    banner.rotation.x = -Math.PI / 2 + angle;
+  }
   const cabin = new T.Group();
   root.add(cabin);
   box(cabin, dark, 1.58, 0.19, 0.42, 0, belt + 0.012, -0.55, 0.065);
@@ -848,7 +909,8 @@ export function build(s, t) {
   for (const q of [-1, 1]) B(dark, 0.4, 0.45, 0.16, q * 0.39, belt, 0.4, 0.075);
   // Dashboard is retained when the exterior is culled for the driver's view.
   const screen = label("", "#080e18", "#ffffff", 512, 144);
-  box(cabin, screen, 0.45, 0.116, 0.016, -0.36, belt + 0.09, -0.342);
+  box(cabin, dark, 0.546, 0.194, 0.12, -0.36, belt + 0.152, -0.41, 0.029);
+  box(cabin, screen, 0.51, 0.144, 0.016, -0.36, belt + 0.169, -0.342);
   const wheel = cabin.children[1],
     spoke = cabin.children[2];
   const center = new T.Group();
@@ -856,6 +918,7 @@ export function build(s, t) {
   center.position.copy(wheel.position);
   center.attach(wheel);
   center.attach(spoke);
+  center.position.y -= 0.075;
   box(center, rubber, 0.143, 0.104, 0.07, 0, 0, 0, 0.03);
   box(center, silver, 0.044, 0.149, 0.027, 0, -0.089, 0, 0.01);
   box(center, led(0xffcf46, 1), 0.019, 0.044, 0.021, 0, 0.168, 0.015);
@@ -911,6 +974,7 @@ export function build(s, t) {
     if (t.lit) B(led(t.neon), 0.028, 0.022, ax * 1.73, q * w, 0.137, 0);
   }
   batch(body);
+  if (t.livery) vinyl(body, paint, t, w, l, h, belt);
   const driver = new T.Group();
   root.add(driver);
   const helmet = mat(
@@ -952,9 +1016,12 @@ export function build(s, t) {
   );
   box(driver, visor, 0.26, 0.086, 0.122, -0.36, h - 0.203, 0.076, 0.04);
   box(driver, carbon, 0.38, 0.28, 0.185, -0.36, h - 0.468, 0.22, 0.075);
+  for (const pipe of pipes) pipe[1] += body.position.y;
   root.userData = {
+    activeWing,
     driver,
     wheels,
+    butterflies,
     pipes,
     red,
     white,
@@ -963,7 +1030,6 @@ export function build(s, t) {
     body,
     screen,
     center,
-    activeWing,
   };
   return root;
 }

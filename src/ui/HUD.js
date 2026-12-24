@@ -38,6 +38,12 @@ export function defaults(s) {
         }
       : {}),
     finish: 0,
+    swap: 0,
+    blower: false,
+    exhaust: 0,
+    livery: 0,
+    ink: "#f1f7ff",
+    cleanGlass: false,
     hood: false,
     wing: [0, 1, 1, 1, 0, 0, 0, 0, 0, 1][s.i] ?? 0,
     split: true,
@@ -111,6 +117,19 @@ const labFields = [
 ];
 const panels = {
   Paint: [
+    [
+      "livery",
+      "Vinyl",
+      [
+        "Solid paint",
+        "Dual center racing stripes",
+        "Side flames",
+        "疾走 · Street decals",
+        "Two-tone roof & hood",
+        "Geometric camo",
+      ],
+    ],
+    ["ink", "Decal color", "color"],
     ["color", "Body paint", "color"],
     [
       "finish",
@@ -121,6 +140,30 @@ const panels = {
     ["neon", "Glow color", "color"],
   ],
   Body: [
+    [
+      "swap",
+      "Engine swap",
+      [
+        "Original / Lab motor",
+        "Twin-Turbo I6",
+        "High-Revving Flat-6",
+        "Naturally Aspirated V10",
+        "Supercharged V8",
+      ],
+    ],
+    ["blower", "Exposed V8 blower", "checkbox"],
+    [
+      "exhaust",
+      "Exhaust",
+      [
+        "Factory / Lab",
+        "Quad titanium burnt",
+        "Dual oval RS",
+        "Center-exit exotic",
+        "Straight-pipe blast",
+      ],
+    ],
+    ["cleanGlass", "No Banner (Clean Glass)", "checkbox"],
     ["hood", "Carbon fiber hood", "checkbox"],
     ["split", "Splitter & canards", "checkbox"],
     ["wing", "Rear aero", ["Ducktail", "GT swan-neck"]],
@@ -173,7 +216,7 @@ export class HUD {
     };
     slots.forEach((s, i) => {
       const btn = el("button", "", $("cars"));
-      el("small", "0" + (i + 1), btn);
+      el("small", String(i + 1).padStart(2, "0"), btn);
       btn.append(s.make + " " + s.id);
       btn.onclick = () => {
         if (i === 8) this.tab = "Lab";
@@ -278,6 +321,7 @@ export class HUD {
     } catch {
       $("saved").textContent = "SESSION ONLY";
     }
+    this.onSave?.();
   }
   select(i) {
     if (i !== 8 && this.tab === "Lab") this.tab = "Paint";
@@ -291,7 +335,7 @@ export class HUD {
     const i = this.i;
     const s = this.spec;
     $("make").textContent =
-      (i < 9 ? "0" : "") + (i + 1) + "　 /　 " + s.make + "　 •　 " + s.id;
+      String(i + 1).padStart(2, "0") + "　 /　 " + s.make + "　 •　 " + s.id;
     $("model").textContent = s.name;
     $("spec").textContent =
       s.engine + "　 /　 " + s.hp + " HP　 /　 " + s.mph + " MPH";
@@ -322,7 +366,9 @@ export class HUD {
       b.textContent =
         j === 8
           ? this.builds[8].title || "Build Lab"
-          : slots[j].make + " " + slots[j].id;
+          : j === 9
+            ? "Huracán EVO"
+            : slots[j].make + " " + slots[j].id;
       el("small", c.access["car" + j] ? "OWNED" : prices[j] + " C", b);
     }
     for (const j of [3, 4])
@@ -431,10 +477,11 @@ export class HUD {
         c.save();
         this.change();
       };
-      button("Crew Partners", () => {
-        $("partnersPanel").open = true;
-        $("lobby").showModal();
-      });
+      if (!document.body.classList.contains("lite"))
+        button("Crew Partners", () => {
+          $("partnersPanel").open = true;
+          $("lobby").showModal();
+        });
       if (!c.access.nitro) buy("nitro", "Nitrous · Shift");
       else el("label", "Nitrous · Shift · Owned", panel);
       if (c.access.night) el("label", "Midnight Protocol · Owned", panel);
@@ -557,6 +604,10 @@ export class HUD {
     for (const [key, name, type, extra] of this.tab === "Lab"
       ? labFields
       : panels[this.tab]) {
+      if (i === 9 && key === "wing") {
+        el("label", "Active rear wing · G / Shift", panel);
+        continue;
+      }
       if (i === 8 && key === "wing") continue;
       const l = el("label", name, panel),
         range = typeof type === "number",
@@ -613,7 +664,16 @@ export class HUD {
           this.claimStatus();
           for (const build of this.builds) build.plate = this.plate;
         }
-        if (this.tab === "Lab") this.describe();
+        if (key === "blower" && t.blower) {
+          t.swap = 4;
+          $("swap").value = 4;
+        }
+        if (key === "swap" && t.swap !== 4) {
+          t.blower = false;
+          $("blower").checked = false;
+        }
+        if (this.tab === "Lab" || key === "swap" || key === "blower")
+          this.describe();
         if (range) out.value = t[key];
         this.refresh();
         this.save();
@@ -732,14 +792,35 @@ export class HUD {
     }
   }
   tick(p, c, seconds) {
-    $("speed").firstElementChild.textContent = Math.round(p.v * 2.23694);
+    $("speed").firstElementChild.textContent = Math.round(
+      Math.abs(p.v) * 2.23694,
+    );
     $("speed").querySelector("div").textContent =
-      "G" + p.gear + "　 /　 " + (p.d / 1609.344).toFixed(2) + " MI";
+      (p.v < 0 ? "R" : p.v < 0.1 ? "N" : "G" + p.gear) +
+      "　 /　 " +
+      (p.d / 1609.344).toFixed(2) +
+      " MI";
     $("speed").querySelector("progress").value = p.rpm;
     const coverage = c.seen
       .map((t) => (c.clock - t <= 9 ? "▰" : "▱"))
       .join(" ");
     $("flow").textContent = coverage + "　" + c.flow + "× FLOW";
+    const ala = $("ala");
+    ala.hidden = p.spec.i !== 9;
+    if (!ala.hidden) {
+      ala.dataset.mode = p.lowDrag
+        ? "drag"
+        : p.wingAngle > 0.35
+          ? "load"
+          : "auto";
+      ala.textContent = p.lowDrag
+        ? "ALA ACTIVE · LOW DRAG"
+        : p.wingAngle > 0.7
+          ? "ALA · AIRBRAKE"
+          : p.wingAngle > 0.35
+            ? "ALA · DOWNFORCE"
+            : "G · ALA AUTO";
+    }
     $("nitrous").hidden = !p.tune.nitro;
     const fill = nitroLevel(p);
     $("chargeArc").style.strokeDashoffset = 100 * (1 - fill);
@@ -754,8 +835,7 @@ export class HUD {
     $("bank").textContent =
       "+" +
       c.chain.toLocaleString() +
-      " LIVE
-" +
+      " LIVE\n" +
       c.total.toLocaleString() +
       " BANKED";
     $("timer").textContent =

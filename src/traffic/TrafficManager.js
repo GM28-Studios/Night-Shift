@@ -120,12 +120,12 @@ export class TrafficManager {
       cars = [];
     for (const [k, v] of this.orders)
       if (time > v.at + 8) this.orders.delete(k);
-    for (let row = center - 1; row <= center + 10; row++)
+    for (let row = center - 3; row <= center + 10; row++)
       for (let j = 0; j < 2; j++) {
         if (random(this.seed + row * 33 + j + 71) > this.density) continue;
         const c = sample(this.seed, row, j, time, this.orders, this.four),
           dz = c.d - p.d;
-        if (row < 2 || dz < -38 || dz > 420) continue;
+        if (row < 2 || dz < -115 || dz > 420) continue;
         cars.push(c);
         combo?.observe(c, p, braking, dt, time);
         if (p.hits(c)) {
@@ -150,6 +150,9 @@ export class TrafficManager {
     if (combo)
       for (const [key, state] of combo.targets)
         if (time > state.until) combo.targets.delete(key);
+    this.draw(time, p, cars);
+  }
+  draw(time, p, cars) {
     const counts = [0, 0, 0, 0];
     let n = 0;
     for (const c of cars) {

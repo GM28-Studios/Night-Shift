@@ -1,4 +1,4 @@
-export const prices = [0, 0, 3200, 2800, 1800, 2100, 0, 3500, 25000];
+export const prices = [0, 0, 3200, 2800, 1800, 2100, 0, 3500, 25000, 4200];
 export const stages = [300, 700, 1400, 2500, 4200];
 export const lights = ["#bceaff", "#50ceff", "#ffcb36", "#ff1840", "#ad55ff"];
 export const catalog = {
